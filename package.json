@@ -1,0 +1,35 @@
+{
+  "name": "parcel-inbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node server/index.js",
+    "build": "vite build",
+    "start": "NODE_ENV=production node server/index.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource/dm-sans": "^5.3.0",
+    "@fontsource/manrope": "^5.3.0",
+    "agentmail": "^0.5.27",
+    "express": "^5.1.0",
+    "html-to-text": "^10.0.1",
+    "imapflow": "^1.0.195",
+    "jose": "^6.2.12",
+    "lucide-react": "^0.468.0",
+    "mailparser": "^3.7.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "web-push": "^3.6.7",
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.0",
+    "prettier": "^3.9.8",
+    "vite": "^7.1.0"
+  }
+}

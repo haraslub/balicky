@@ -1,0 +1,40 @@
+services:
+  web:
+    build: .
+    user: "1001:1001"
+    restart: unless-stopped
+    # Keep this service independent of host DNS negative-cache failures.
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN}
+      ACCESS_ISSUER: ${ACCESS_ISSUER:-}
+      ACCESS_AUDIENCE: ${ACCESS_AUDIENCE:-}
+      ACCESS_ALLOWED_EMAILS: ${ACCESS_ALLOWED_EMAILS:-}
+      ACCESS_OWNER_EMAIL: ${ACCESS_OWNER_EMAIL:-}
+      EXTRA_ORIGINS: ${EXTRA_ORIGINS:-}
+      HTTP_SOCKET: /run/parcel/http.sock
+      TAILSCALE_ALLOWED_LOGINS: ${TAILSCALE_ALLOWED_LOGINS:?Set allowed login}
+    volumes:
+      - ./data:/app/data
+      - ./run:/run/parcel
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 64
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4173/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3

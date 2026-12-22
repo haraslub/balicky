@@ -1,0 +1,19 @@
+# Only send inputs required by the two Dockerfile stages.
+**
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+src/**
+!src/**/*.js
+!src/**/*.jsx
+!src/**/*.css
+shared/**
+!shared/**/*.js
+server/**
+!server/**/*.js
+public/**
+!public/favicon.svg
+!public/manifest.webmanifest
+!public/pickup-locker.png
+!public/sw.js
