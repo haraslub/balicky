@@ -49,3 +49,36 @@ test("finished and archived items stay accessible only in parcel history", () =>
   assert.deepEqual(passes, []);
   assert.equal(parcelStatus(history[0], now), "Archivováno");
 });
+
+test("14 days of silence groups old records without asserting a pickup", () => {
+  const cutoff = now - 14 * 86400000;
+  const old = {
+    lastEventAt: new Date(cutoff).toISOString(),
+    direction: "incoming",
+    status: "in_transit",
+  };
+  const expired = { ...old, status: "ready", deadline: "2026-02-14T11:00:00Z" };
+  const current = { ...old, lastEventAt: new Date(cutoff + 1).toISOString() };
+  const pickup = { ...old, ...ready };
+  const posting = {
+    ...old,
+    status: "to_send",
+    direction: "outgoing",
+    deadline: "2026-03-11T12:00:00Z",
+  };
+  const cancelled = { ...old, status: "cancelled" };
+  const manual = { ...old, manualDoneAt: "2026-03-09" };
+  const { sections, stale, history, passes, places } = inbox(
+    [old, expired, current, pickup, posting, manual, cancelled],
+    now,
+  );
+  assert.deepEqual(stale, [old, expired]);
+  assert.deepEqual(sections.transit, [current]);
+  assert.deepEqual(sections.send, [posting]);
+  assert.deepEqual(passes, [pickup]);
+  assert.equal(places.flatMap((p) => p.parcels).length, 3);
+  assert.deepEqual(history, [manual, cancelled]);
+  assert.equal(parcelStatus(manual, now), "Vyřízeno ručně");
+  assert.equal(parcelStatus(cancelled, now), "Zrušeno");
+  assert.equal(old.status, "in_transit");
+});

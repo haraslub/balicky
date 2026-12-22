@@ -5,6 +5,7 @@ import {
   CheckCheck,
   ChevronRight,
   CircleAlert,
+  Clock3,
   MapPin,
   Package,
   Send,
@@ -29,7 +30,7 @@ const categories = {
   review: [CircleAlert, "Ke kontrole"],
 };
 
-function ParcelRow({ parcel: p, byPlace, now, onPass, onDetails }) {
+function ParcelRow({ parcel: p, byPlace, now, onPass, onDetails, stale }) {
   const group = parcelGroup(p, now);
   const ready = group === "pickup";
   const location = pickupPlace(p.location);
@@ -40,7 +41,13 @@ function ParcelRow({ parcel: p, byPlace, now, onPass, onDetails }) {
   const transit = !byPlace && group === "transit" && p.direction === "incoming";
   const subtitle = [
     p.owner,
-    stop || (transit ? p.contents?.summary || p.title : p.carrier),
+    stale &&
+      new Date(p.lastEventAt).toLocaleDateString("cs-CZ", {
+        timeZone: "Europe/Prague",
+      }),
+    stale && p.source === "Vinted" && p.title !== "Zásilka z Vinted"
+      ? p.title
+      : stop || (transit ? p.contents?.summary || p.title : p.carrier),
   ]
     .filter((value) => value && value !== source)
     .join(" · ");
@@ -113,7 +120,8 @@ export default function Inbox({
   children,
 }) {
   const [now, setNow] = useState(Date.now);
-  const { places, passes, sections, history } = inbox(parcels, now);
+  const { places, passes, sections, stale, history } = inbox(parcels, now);
+  const staleSet = new Set(stale);
   const [passId, setPassId] = useState(() =>
     page === "parcels" && window.matchMedia("(max-width: 600px)").matches
       ? (passes[0]?.id ?? null)
@@ -165,6 +173,7 @@ export default function Inbox({
       <ParcelRow
         key={parcel.id}
         parcel={parcel}
+        stale={staleSet.has(parcel)}
         byPlace={page === "places"}
         now={now}
         onPass={setPassId}
@@ -217,10 +226,16 @@ export default function Inbox({
                     </button>
                   </div>
                 )}
-                {!places.length && (
+                {!places.length && (page === "places" || !stale.length) && (
                   <div className="card empty">
                     <Package size={32} />
                     <h2>Žádné aktivní balíčky</h2>
+                    {stale.length > 0 && (
+                      <p>
+                        Starší zásilky najdete v záložce Balíčky pod Bez
+                        aktualizace.
+                      </p>
+                    )}
                     <p>Nové zásilky se objeví po přijetí e-mailu.</p>
                   </div>
                 )}
@@ -248,6 +263,19 @@ export default function Inbox({
                             {sections[key].map(renderRow)}
                           </section>
                         ),
+                    )}
+                    {stale.length > 0 && (
+                      <details className="card muted history">
+                        <summary>
+                          <Clock3 />
+                          Bez aktualizace <span>{stale.length}</span>
+                        </summary>
+                        <p className="fine-print">
+                          Aspoň 14 dní bez nové zprávy. Vyřízené zásilky můžete
+                          v detailu označit jako hotové.
+                        </p>
+                        {stale.map(renderRow)}
+                      </details>
                     )}
                     {history.length > 0 && (
                       <details className="card muted history">

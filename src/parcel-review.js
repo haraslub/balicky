@@ -1,6 +1,7 @@
+import { isTerminal } from "../shared/parcel-status.js";
 import { effectiveDeadline } from "./deadline.js";
 export function reviewIssues(parcel, now = Date.now()) {
-  if (parcel.archived || ["collected", "returned"].includes(parcel.status))
+  if (parcel.archived || parcel.manualDoneAt || isTerminal(parcel.status))
     return [];
   const issues = [];
   if (parcel.status === "unknown") issues.push("Stav není potvrzený");
@@ -16,6 +17,7 @@ export function reviewIssues(parcel, now = Date.now()) {
   return issues;
 }
 export function statusEvidence(parcel, messages) {
+  if (parcel.manualDoneAt) return { kind: "manual", at: parcel.manualDoneAt };
   if (parcel.manualPickup)
     return { kind: "manual", at: parcel.manualPickup.at };
   const match = [...messages]
