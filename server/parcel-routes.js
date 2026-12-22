@@ -1,3 +1,4 @@
+import { isTerminal } from "../shared/parcel-status.js";
 import { randomUUID } from "node:crypto";
 import { pickupPlace } from "../shared/location.js";
 import { previewReprocess, selectedCorrections } from "./reprocess.js";
@@ -28,7 +29,10 @@ export function registerParcelRoutes(
         places.some((key) => key !== places[0]) ||
         parcels.some(
           (p) =>
-            p.status !== "ready" || p.direction !== "incoming" || p.archived,
+            p.status !== "ready" ||
+            p.direction !== "incoming" ||
+            p.archived ||
+            p.manualDoneAt,
         )
       )
         return res
@@ -82,6 +86,28 @@ export function registerParcelRoutes(
     if (!existing || !visible(req, existing))
       return res.status(404).json({ error: "Zásilka nebyla nalezena." });
     const patch = req.body || {};
+    if (typeof patch !== "object" || Array.isArray(patch))
+      return res.status(400).json({ error: "Neplatná změna." });
+    if ("done" in patch) {
+      if (
+        typeof patch.done !== "boolean" ||
+        typeof patch.lastEventAt !== "string" ||
+        Object.keys(patch).length !== 2
+      )
+        return res.status(400).json({ error: "Neplatná změna." });
+      if (
+        existing.archived ||
+        isTerminal(existing.status) ||
+        existing.lastEventAt !== patch.lastEventAt ||
+        !!existing.manualDoneAt === patch.done
+      )
+        return res
+          .status(409)
+          .json({ error: "Zásilka se změnila. Obnovte přehled." });
+      store.updateDetails(existing.id, { done: patch.done });
+      await changed();
+      return res.json({ ok: true });
+    }
     if (
       !viewer(req).admin &&
       ("owner" in patch || "source" in patch || "sharedWith" in patch)

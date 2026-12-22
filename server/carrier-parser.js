@@ -74,13 +74,14 @@ export function parseCarrierEmail({
       .exec(normalized)?.[1]
       ?.trim() || null;
   if (
-    /@vinted\.(?:cz|com)\b/i.test(from) &&
+    /@vinted\.(?:cz|com)(?:>|\s|$)/i.test(from) &&
     fold(subject).trim() === "objednavka byla dokoncena" &&
     completionTitle
   ) {
     return {
       kind: "vinted_completion",
       completionTitle,
+      recipientEmails,
       source: "Vinted",
       receivedAt,
       importedAt: input.receivedAt || receivedAt,
@@ -103,7 +104,14 @@ export function parseCarrierEmail({
     )
   )
     return null;
+  // The number after glscz# is a support ticket, not the parcel ID.
+  const glsReply =
+    /@(?:[a-z0-9.-]+\.)?gls-czech\.com(?:>|\s|$)/i.test(from) &&
+    fold(subject).match(
+      /^re:\s*(?:balik cislo|prijmuti zasilky c\.?)\s*-?\s*(\d{10,11})\s+\[glscz#\d+\]$/,
+    );
   let number =
+    glsReply?.[1] ||
     body
       .match(/\bZ[ \t]*\d(?:[ \t]*\d){8,13}\b/i)?.[0]
       ?.replace(/\s/g, "")
@@ -134,7 +142,11 @@ export function parseCarrierEmail({
     body.match(
       /(?:číslo objednávky|order number)\s*:?\s*([A-Z0-9-]{5,35})/i,
     )?.[1] || null;
+  const shippingLabel =
+    /@(?:[a-z0-9.-]+\.)?vinted\.(?:cz|com)(?:>|\s|$)/i.test(from) &&
+    /kod pro odeslani \/ prepravni stitek/.test(fold(subject));
   const outgoing =
+    shippingLabel ||
     (carrier === "Zásilkovna" &&
       /bude dorucovana zvolenemu prijemci/.test(normalized)) ||
     /kod pro odeslani predmetu|bezstitkove odeslani|pin pro ulozeni baliku|pin kod pro oznaceni|prodali jste|prodala jste|predmet jste prodal|predmet je prodan|prodal se|item (?:has )?sold|you.?ve sold|odeslete|poslete|podejte|ship (?:the|your)/.test(
@@ -189,6 +201,16 @@ export function parseCarrierEmail({
     status === "ready"
   )
     status = "in_transit";
+  if (shippingLabel) status = "to_send";
+  if (glsReply) {
+    // Support threads often quote earlier delivery attempts and instructions.
+    const reply = fold(text).split(/\n(?:>|od:|from:|predmet:|---)/)[0];
+    status = /vas balik byl (?:jiz )?vracen odesilateli[.!]/.test(
+      reply.slice(0, 350),
+    )
+      ? "returned"
+      : "unknown";
+  }
   const deadline = extractDeadline(body, receivedAt);
   const code =
     (carrier === "Zásilkovna" ? compactPickup?.[1]?.toUpperCase() : null) ||

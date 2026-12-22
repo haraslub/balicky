@@ -284,6 +284,9 @@ summary::after {
 details[open] > summary::after {
   transform: rotate(135deg);
 }
+.history > .fine-print {
+  margin: 8px 0 12px;
+}
 .history summary::after {
   margin-left: 4px;
 }

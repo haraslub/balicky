@@ -1,3 +1,4 @@
+import { isTerminal } from "../shared/parcel-status.js";
 import { pickupUrgency } from "./deadline.js";
 import { parcelStatus } from "./inbox.js";
 import { reviewIssues, statusEvidence } from "./parcel-review.js";
@@ -21,7 +22,8 @@ export default function ParcelDetails({
 }) {
   const evidence = statusEvidence(selected, messages);
   const issues = reviewIssues(selected);
-  const urgency = !selected.archived && pickupUrgency(selected);
+  const urgency =
+    !selected.archived && !selected.manualDoneAt && pickupUrgency(selected);
   return (
     <div className="modal-backdrop" onClick={() => setSelected(null)}>
       <dialog
@@ -76,6 +78,21 @@ export default function ParcelDetails({
             <p className="fine-print">Obsah zatím není z e-mailů známý.</p>
           )
         )}
+        {!selected.archived && !isTerminal(selected.status) && (
+          <button
+            className="button secondary"
+            onClick={() =>
+              patchParcel(selected, {
+                done: !selected.manualDoneAt,
+                lastEventAt: selected.lastEventAt,
+              })
+            }
+          >
+            {selected.manualDoneAt
+              ? "Zrušit označení jako hotové"
+              : "Označit jako hotové"}
+          </button>
+        )}
         {selected.manualPickup && (
           <button
             className="button secondary"
@@ -101,7 +118,7 @@ export default function ParcelDetails({
           </div>
         )}
         {demo && <p className="notice">Toto je smyšlená ukázková zásilka.</p>}
-        {selected.reviewReasons.length > 0 && (
+        {!selected.manualDoneAt && selected.reviewReasons.length > 0 && (
           <div className="notice warning">
             {selected.reviewReasons.map((r) => (
               <p key={r}>{r}</p>
@@ -170,7 +187,7 @@ export default function ParcelDetails({
         )}
         {session?.viewer?.admin !== false && (
           <ParcelFamilyFields
-            key={selected.id}
+            key={"family-" + selected.id}
             parcel={selected}
             members={settings?.family || []}
             onSave={(patch) => patchParcel(selected, patch)}
@@ -206,7 +223,7 @@ export default function ParcelDetails({
         )}
         {session?.viewer?.admin !== false && !demo && (
           <ReprocessEmail
-            key={selected.id}
+            key={"reprocess-" + selected.id}
             parcel={selected}
             onApplied={async () => {
               await refresh();

@@ -71,3 +71,53 @@ test("group API rejects hidden, stale and different-address packages before upda
   assert.equal((await undo.json()).ids.length, 2);
   assert.equal(s.list().find((p) => p.id === a.id).status, "ready");
 });
+
+test("Done is reversible, scoped to visible parcels and rejects a stale or mixed patch", async (t) => {
+  const s = createStore(":memory:");
+  const { parcel } = s.ingest({
+    carrier: "PPL",
+    tracking: "TEST123",
+    subject: "Zásilka",
+    title: "Test parcel",
+    fingerprint: "a",
+    direction: "incoming",
+    status: "unknown",
+    receivedAt: "2026-04-04",
+  });
+  const app = express();
+  app.use(express.json());
+  registerParcelRoutes(app, {
+    store: s,
+    visible: (req) => !req.headers.hidden,
+    viewer: () => ({ admin: false }),
+    changed: async () => {},
+  });
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => {
+    server.close();
+    s.close();
+  });
+  const patch = async (body, hidden = false) =>
+    (
+      await fetch(
+        `http://127.0.0.1:${server.address().port}/api/parcels/${parcel.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "content-type": "application/json",
+            ...(hidden ? { hidden: "1" } : {}),
+          },
+          body: JSON.stringify(body),
+        },
+      )
+    ).status;
+  const done = { done: true, lastEventAt: parcel.lastEventAt };
+  assert.equal(await patch(done, true), 404);
+  assert.equal(await patch({ ...done, owner: "Alex" }), 400);
+  assert.equal(await patch({ ...done, lastEventAt: "2026-04-01" }), 409);
+  assert.equal(await patch(done), 200);
+  assert.ok(s.list()[0].manualDoneAt);
+  assert.equal(await patch({ ...done, done: false }), 200);
+  assert.deepEqual(s.list()[0], parcel);
+});

@@ -11,19 +11,22 @@ export function parseAlzaEmail({
   messageId,
   input,
 }) {
-  const alzaOrder = /@(?:[a-z0-9.-]+\.)?alza\.cz\b/i.test(from)
+  const alzaOrder = /@(?:[a-z0-9.-]+\.)?alza\.cz(?:>|\s|$)/i.test(from)
     ? fold(subject).match(
         /(?:obj\.?\s*c\.?|objednavk(?:a|u|y)?\s*(?:c\.?|cislo)?|nakupu\s*)(?:\s*[:#.-]?\s*)(\d{9,11})\b/,
       )?.[1]
     : null;
   if (alzaOrder) {
     const heading = fold(subject);
-    const status =
-      /pripraveno (?:v alzaboxu|na prodejne)|posledni moznost na vyzvednuti/.test(
-        heading,
-      )
+    const status = /^objednavka (?:c\. )?\d{9,11} byla zrusena[.!]?$/.test(
+      heading.trim(),
+    )
+      ? "cancelled"
+      : /pripraveno (?:v alzaboxu|na prodejne|na pobocce|k vyzvednuti na alzadrive)|posledni moznost na vyzvednuti/.test(
+            heading,
+          )
         ? "ready"
-        : /vyzvednut[ao]|prevzal[ia] jste/.test(heading)
+        : /\bvyzvednut[ao]\b|\bprevzal[ia] jste\b/.test(heading)
           ? "collected"
           : /odeslali vas nakup|uz to chystame|dekujeme za objednavku|zpozdeni objednavky/.test(
                 heading,
@@ -31,7 +34,18 @@ export function parseAlzaEmail({
             ? "in_transit"
             : null;
     if (status) {
-      const deadline = extractDeadline(body, receivedAt);
+      // The flattened table places the code and payment in front of the date.
+      // Remove only those cells so evidence never contains the pickup code.
+      const deadline =
+        status === "ready"
+          ? extractDeadline(
+              body.replace(
+                /k[oó]d pro vyzvednut[ií]\s+částka k úhradě\s+k vyzvednutí do\s+\d{3}\s?\d{3}\s+uhrazeno\s+/gi,
+                "Vyzvednout do ",
+              ),
+              receivedAt,
+            )
+          : null;
       return {
         carrier: "Alza",
         source: "Alza",

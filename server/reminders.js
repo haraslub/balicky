@@ -35,7 +35,7 @@ export function dueReminders(
   const output = [];
   for (const p of parcels) {
     if (
-      p.archived ||
+      p.archived || p.manualDoneAt ||
       !["ready", "to_send"].includes(p.status) ||
       (p.direction === "outgoing" && p.status === "ready")
     )

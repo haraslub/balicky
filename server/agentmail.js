@@ -67,6 +67,29 @@ const makeClient = (apiKey) => {
     websockets: { connect: async () => agentMailSocket(apiKey) },
   };
 };
+export function parseAgentMessage(message) {
+  const text =
+    message.text ||
+    convert((message.html || "").slice(0, 250000), { wordwrap: false });
+  if (text.length > 2 * 1024 * 1024)
+    throw new Error("message too large");
+  return parseParcelEmail({
+    from: message.from || "",
+    subject: message.subject || "",
+    text,
+    messageId: message.messageId,
+    recipientEmails: emailAddresses(
+      [
+        ...(message.to || []),
+        message.headers?.["x-original-to"],
+        message.headers?.["delivered-to"],
+        ...(text.match(/^(?:To|Komu|Příjemce):.*$/gim) || []),
+      ].join(" "),
+    ),
+    receivedAt: new Date(message.timestamp).toISOString(),
+  });
+}
+
 export async function validateAgentMail(config, factory = makeClient) {
   const client = factory(config.apiKey);
   await client.inboxes.messages.list(config.inboxId, { limit: 1 });
@@ -125,26 +148,7 @@ export function createAgentMailWorker(
             item.messageId,
           );
           if (current !== generation) return;
-          const text =
-            message.text ||
-            convert((message.html || "").slice(0, 250000), { wordwrap: false });
-          if (text.length > 2 * 1024 * 1024)
-            throw new Error("message too large");
-          const parsed = parseParcelEmail({
-            from: message.from || "",
-            subject: message.subject || "",
-            text,
-            messageId: message.messageId,
-            recipientEmails: emailAddresses(
-              [
-                ...(message.to || []),
-                message.headers?.["x-original-to"],
-                message.headers?.["delivered-to"],
-                ...(text.match(/^(?:To|Komu|Příjemce):.*$/gim) || []),
-              ].join(" "),
-            ),
-            receivedAt: new Date(message.timestamp).toISOString(),
-          });
+          const parsed = parseAgentMessage(message);
           if (parsed) {
             const result=store.ingest(withFamily(parsed, getConfig()));
             if (!result.duplicate) count++;

@@ -1,16 +1,10 @@
+import { completionTarget, confirmDelivery, linkShippingLabel } from "./shipment-links.js";
+import { isTerminal } from "../shared/parcel-status.js";
 import { applyParcelEvent } from "./parcel-state.js";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, chmodSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-
-const comparableTitle = (title = "") =>
-  title
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 
 export function createStore(path) {
   if (path !== ":memory:")
@@ -85,46 +79,17 @@ export function createStore(path) {
       )
         return { duplicate: true };
       if (event.kind === "vinted_completion") {
-        const title = comparableTitle(event.completionTitle);
-        const matches = db
-          .prepare("SELECT identity,data FROM parcels")
-          .all()
-          .map((row) => ({ ...row, parcel: JSON.parse(row.data) }))
-          .filter(
-            ({ parcel }) =>
-              title &&
-              comparableTitle(parcel.title) === title &&
-              parcel.source === "Vinted" &&
-              parcel.direction === "outgoing" &&
-              parcel.status !== "returned" &&
-              new Date(event.receivedAt) >= new Date(parcel.lastEventAt),
-          );
-        const match = matches.length === 1 ? matches[0] : null;
+        const match = completionTarget(db, event);
         db.exec("BEGIN IMMEDIATE");
         try {
           db.prepare("INSERT INTO messages VALUES(?,?,?,?)").run(
             event.fingerprint,
-            match?.parcel.id || null,
+            match?.id || null,
             JSON.stringify(event),
             new Date().toISOString(),
           );
           if (match) {
-            const parcel = {
-              ...match.parcel,
-              status: "collected",
-              manualPickup: null,
-              deadline: null,
-              deadlinePrecision: null,
-              deadlineEvidence: null,
-              lastEventAt: event.receivedAt,
-              sourceSubject: event.subject,
-              reviewReasons: [],
-            };
-            db.prepare("UPDATE parcels SET data=?,updated_at=? WHERE identity=?").run(
-              JSON.stringify(parcel),
-              parcel.lastEventAt,
-              match.identity,
-            );
+            const parcel = confirmDelivery(db, match, event);
             db.exec("COMMIT");
             return { duplicate: false, parcel };
           }
@@ -142,7 +107,7 @@ export function createStore(path) {
         .prepare("SELECT data FROM parcels WHERE identity=?")
         .get(identity);
       const previous = row ? JSON.parse(row.data) : null;
-      const parcel = applyParcelEvent(previous, event, previous?.id || randomUUID());
+      let parcel = applyParcelEvent(previous, event, previous?.id || randomUUID());
       db.exec("BEGIN IMMEDIATE");
       try {
         db.prepare("INSERT INTO messages VALUES(?,?,?,?)").run(
@@ -154,6 +119,7 @@ export function createStore(path) {
         db.prepare(
           "INSERT INTO parcels VALUES(?,?,?,?) ON CONFLICT(identity) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at",
         ).run(parcel.id, identity, JSON.stringify(parcel), parcel.lastEventAt);
+        parcel = linkShippingLabel(db, parcel) || parcel;
         db.exec("COMMIT");
       } catch (e) {
         db.exec("ROLLBACK");
@@ -174,11 +140,13 @@ export function createStore(path) {
       const row = db.prepare("SELECT data FROM parcels WHERE id=?").get(id);
       if (!row) return null;
       const parcel = JSON.parse(row.data);
+      if ("done" in patch && !parcel.archived && !isTerminal(parcel.status))
+        parcel.manualDoneAt = patch.done ? new Date().toISOString() : null;
       if ("sharedWith" in patch) parcel.sharedWith = [...new Set(patch.sharedWith)];
       for (const key of ["source", "owner"])
         if (key in patch) parcel[key] = patch[key] || null;
       if (
-        patch.collected === true &&
+        patch.collected === true && !parcel.manualDoneAt &&
         parcel.direction === "incoming" &&
         parcel.status === "ready"
       ) {
@@ -217,7 +185,7 @@ export function createStore(path) {
             for (const key of ['deadline','deadlinePrecision','deadlineEvidence']) p[key] = p.manualPickup[key] || null;
             p.manualPickup = null;
           } else {
-            if (p.status !== 'ready' || p.direction !== 'incoming' || p.archived) throw new Error('parcel changed');
+            if (p.status !== 'ready' || p.direction !== 'incoming' || p.archived || p.manualDoneAt) throw new Error('parcel changed');
             p.manualPickup = {batchId, previousStatus:p.status, deadline:p.deadline, deadlinePrecision:p.deadlinePrecision, deadlineEvidence:p.deadlineEvidence, at:new Date().toISOString()};
             p.status='collected';
           }

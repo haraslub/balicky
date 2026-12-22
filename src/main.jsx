@@ -126,6 +126,13 @@ function App() {
               ? {
                   ...p,
                   ...patch,
+                  ...("done" in patch
+                    ? {
+                        manualDoneAt: patch.done
+                          ? new Date().toISOString()
+                          : null,
+                      }
+                    : {}),
                   ...("collected" in patch
                     ? {
                         status: patch.collected ? "collected" : "ready",
@@ -151,7 +158,11 @@ function App() {
       await refresh();
       setSelected(null);
       setToast(
-        patch.collected ? "Vyzvednuto. Uloženo pro celou rodinu." : "Uloženo.",
+        patch.done
+          ? "Přesunuto do Vyřízených."
+          : patch.collected
+            ? "Vyzvednuto. Uloženo pro celou rodinu."
+            : "Uloženo.",
       );
       return true;
     } catch (e) {

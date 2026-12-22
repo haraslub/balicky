@@ -1,9 +1,19 @@
+import { isTerminal } from "../shared/parcel-status.js";
+
 export function applyParcelEvent(previous, event, newId) {
   const fresh =
     !previous || new Date(event.receivedAt) >= new Date(previous.lastEventAt);
+  const title =
+    previous?.title === "Zásilka z Vinted" &&
+    event.source === "Vinted" &&
+    event.direction === "outgoing" &&
+    event.status === "to_send" &&
+    event.title
+      ? event.title
+      : previous?.title || event.title;
   let parcel = previous;
   if (fresh) {
-    const terminal = ["collected", "returned"].includes(previous?.status);
+    const terminal = isTerminal(previous?.status);
     // A delayed transit update must not undo a confirmed pickup. Returns may supersede it.
     const status =
       terminal && event.status !== "returned"
@@ -21,12 +31,20 @@ export function applyParcelEvent(previous, event, newId) {
       carrier: event.carrier,
       tracking: event.tracking,
       orderNumber: event.orderNumber || previous?.orderNumber || null,
-      title: previous?.title || event.title,
+      title,
       contents: previous?.contents || null,
       source: previous?.source || event.source || null,
       owner: previous?.owner || event.owner || null,
       sharedWith: previous?.sharedWith || [],
-      manualPickup: ["collected", "returned"].includes(event.status)
+      // An actual new pickup or a terminal notice supersedes manual dismissal.
+      manualDoneAt:
+        isTerminal(status) ||
+        (actionable &&
+          event.status !== "unknown" &&
+          Date.parse(event.receivedAt) > Date.parse(previous?.manualDoneAt))
+          ? null
+          : previous?.manualDoneAt || null,
+      manualPickup: isTerminal(event.status)
         ? null
         : previous?.manualPickup || null,
       direction,
@@ -67,6 +85,7 @@ export function applyParcelEvent(previous, event, newId) {
     // Backfilled history may provide ownership and posting direction without changing newer status.
     parcel = {
       ...previous,
+      title,
       direction: event.directionExplicit ? event.direction : previous.direction,
       source: previous.source || event.source || null,
       owner: previous.owner || event.owner || null,

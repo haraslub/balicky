@@ -16,8 +16,10 @@ A self-hosted parcel inbox for households that receive Czech delivery emails. Fo
 | Tab | What you can do |
 | --- | --- |
 | Místa | Plan stops by address, starting with the earliest pickup deadline. Tap an address for Google Maps. Parcels without an address appear last. |
-| Balíčky | Find pickups, outgoing parcels, shipments in transit and notices needing review. Expand **Vyřízené** to see completed or archived parcels and undo manual pickups. |
+| Balíčky | Find pickups, outgoing parcels, shipments in transit and notices needing review. Expand **Bez aktualizace** for older notices or **Vyřízené** for completed and archived parcels. |
 | Nastavení | Set reminders on this device. Administrators can also connect email, assign family members and manage backups. |
+
+After 14 days without a new message, inactive parcels move to **Bez aktualizace**. Current pickups and shipments you still need to send stay visible. A late email can bring a parcel back. If you already handled it, open its details and select **Označit jako hotové**. This moves the parcel to **Vyřízené** and stops reminders. Select **Zrušit označení jako hotové** there to undo it. The original delivery status stays on record.
 
 [See all three tabs and the pickup pass](design-qa.md)
 

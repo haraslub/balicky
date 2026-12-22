@@ -65,6 +65,29 @@ By default, the app retains source text indefinitely. In **Data a zálohy**, cho
 
 In a parcel’s details, the owner can preview **Znovu zpracovat e-maily** and apply selected code, location or deadline corrections. Reprocessing relies on retained evidence. It preserves ownership, sharing, parcel identity and collection state.
 
+## Repair older parcel records
+
+New mail uses the current parser automatically. To review records imported by earlier versions, first [back up and verify](#back-up-and-verify) and build the updated web image. Run a preview in the Compose directory.
+
+```sh
+docker compose run --rm --no-deps -T web node server/repair-history.js
+```
+
+The preview works on an in-memory copy. It counts corrected Vinted labels, duplicate shipments, matched delivery confirmations, GLS support replies and recovered Alza deadlines. Counts can overlap. It preserves the messages on merged records. A deadline alone never confirms a pickup.
+
+For AgentMail, add `--agentmail` to also look for previously skipped Alza branch, drive-through and cancellation emails. The command reads the inbox index and matching notices, then checks the order and assigned household member. Applying this option stores the recovered notices with the usual email retention policy. The command leaves the source mailbox alone.
+
+To apply the same checks, pause the service and run the command with `--apply`. Include `--agentmail` only if you previewed it. Keep the service stopped until you have checked the result. The command recalculates matches in a single transaction. It skips archived, shared and manually completed parcels. Check unresolved cases in the app.
+
+```sh
+docker compose stop web
+docker compose run --rm --no-deps -T web node server/repair-history.js --apply
+docker compose run --rm --no-deps -T web node server/repair-history.js
+docker compose up -d --wait web
+```
+
+The next preview should show no further changes for the same messages. If the result is unexpected, keep the backup and [verify the restore](#back-up-and-verify) before resuming imports.
+
 ## Updates
 
 Export a verified snapshot first. Record the current revision with `git rev-parse HEAD`. Check for local edits and review incoming changes. From a clean checkout on the release branch run the following.

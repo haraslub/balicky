@@ -198,3 +198,23 @@ test('group collection is atomic and undo preserves subsequent email confirmatio
  assert.equal(s.list().find(p=>p.id===second.id).status,'ready');
  s.close();
 });
+
+test("manual Done silences reminders, preserves evidence and yields to a new pickup", () => {
+  const s = createStore(":memory:");
+  const {parcel} = s.ingest(event("Zásilka připravena k vyzvednutí. Vyzvedněte do 20. 9. 2026 v 18:00."));
+  const done = s.updateDetails(parcel.id,{done:true});
+  assert.equal(done.status,"ready");
+  assert.ok(done.manualDoneAt);
+  assert.deepEqual(dueReminders([done],new Date("2026-09-20T14:00:00Z")),[]);
+  assert.deepEqual(s.updateDetails(parcel.id,{done:false}),parcel);
+  s.updateDetails(parcel.id,{done:true});
+  s.ingest(event("Zásilka je na cestě.","2026-09-19T10:00:00Z"));
+  assert.ok(s.list()[0].manualDoneAt);
+  s.ingest(event("Zásilka připravena k vyzvednutí. PIN: 111222","2099-01-01T10:00:00Z"));
+  assert.equal(s.list()[0].manualDoneAt,null);
+  s.updateDetails(parcel.id,{done:true});
+  s.ingest(event("Zásilka byla vyzvednuta.","2099-01-02T10:00:00Z"));
+  assert.equal(s.list()[0].manualDoneAt,null);
+  assert.equal(s.list()[0].status,"collected");
+  s.close();
+});
