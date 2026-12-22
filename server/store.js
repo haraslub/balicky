@@ -131,6 +131,7 @@ export function createStore(path) {
       const row = db.prepare("SELECT data FROM parcels WHERE id=?").get(id);
       if (!row) return null;
       const parcel = JSON.parse(row.data);
+      if ("deadline" in patch) parcel.deadlineSourceAt = parcel.lastEventAt;
       for (const field of ["pickupCode", "location", "deadline", "deadlinePrecision", "deadlineEvidence"])
         if (field in patch) parcel[field] = patch[field];
       db.prepare("UPDATE parcels SET data=? WHERE id=?").run(JSON.stringify(parcel), id);

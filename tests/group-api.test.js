@@ -58,6 +58,15 @@ test("group API rejects hidden, stale and different-address packages before upda
     (await request({ action: "collect", ids: [a.id, a.id] })).status,
     400,
   );
+  const expired = add("expired", a.location);
+  s.updateExtraction(expired.id, {
+    deadline: "2000-01-01T10:00:00Z",
+    deadlinePrecision: "time",
+  });
+  assert.equal(
+    (await request({ action: "collect", ids: [a.id, expired.id] })).status,
+    409,
+  );
   const response = await request({ action: "collect", ids: [a.id, b.id] });
   assert.equal(response.status, 200);
   const batch = await response.json();
@@ -120,4 +129,61 @@ test("Done is reversible, scoped to visible parcels and rejects a stale or mixed
   assert.ok(s.list()[0].manualDoneAt);
   assert.equal(await patch({ ...done, done: false }), 200);
   assert.deepEqual(s.list()[0], parcel);
+});
+
+test("an obsolete pass cannot claim a pickup or undo an email confirmation", async (t) => {
+  const store = createStore(":memory:");
+  const event = {
+    carrier: "PPL",
+    tracking: "TEST456",
+    status: "ready",
+    receivedAt: "2026-04-04",
+    fingerprint: "open",
+  };
+  const { parcel } = store.ingest(event);
+  const app = express();
+  app.use(express.json());
+  registerParcelRoutes(app, {
+    store,
+    visible: () => true,
+    viewer: () => ({ admin: true }),
+    changed: async () => {},
+  });
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => {
+    server.close();
+    store.close();
+  });
+  const patch = async (body) =>
+    (
+      await fetch(
+        `http://127.0.0.1:${server.address().port}/api/parcels/${parcel.id}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ lastEventAt: parcel.lastEventAt, ...body }),
+        },
+      )
+    ).status;
+  assert.equal(await patch({ done: true }), 200);
+  assert.equal(await patch({ collected: true }), 409);
+  assert.equal(await patch({ done: false }), 200);
+  assert.equal(
+    await patch({ collected: true, lastEventAt: "2026-04-03" }),
+    409,
+  );
+  assert.equal(await patch({ collected: true }), 200);
+  const undo = { collected: false, pickupAt: store.list()[0].manualPickup.at };
+  assert.equal(await patch({ ...undo, pickupAt: "old" }), 409);
+  assert.equal(await patch(undo), 200);
+  assert.equal(await patch({ collected: true }), 200);
+  store.ingest({
+    ...event,
+    status: "collected",
+    receivedAt: "2026-04-05",
+    fingerprint: "closed",
+  });
+  assert.equal(await patch(undo), 409);
+  assert.equal(store.list()[0].status, "collected");
 });

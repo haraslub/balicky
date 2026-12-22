@@ -104,13 +104,17 @@ test("disabled and failed backups never run retention", async () => {
     );
     assert.equal((await disabled()).disabled, true);
     assert.equal(purged, 0);
+    const manual = await disabled(true);
+    assert.equal(manual.ok, true);
+    assert.equal(manual.purged, 0);
+    assert.equal(purged, 0);
     writeFileSync(join(dir, "backup.key"), "invalid key", { mode: 0o600 });
     const failed = createBackupWorker(
       s,
       () => ({ dataProtection: { enabled: true, retentionDays: 30 } }),
       dir,
     );
-    assert.equal((await failed()).ok, false);
+    assert.equal((await failed(true)).ok, false);
     assert.equal(purged, 0);
   } finally {
     s.purgeEmailContent = original;

@@ -158,6 +158,7 @@ export default function Inbox({
       setBatch(pickups ? result : null);
       await refresh();
     } catch (e) {
+      if (e.status === 409 || e.status === 404) await refresh();
       onError(e.message);
     } finally {
       setBusy(false);

@@ -52,6 +52,14 @@ export function applyParcelEvent(previous, event, newId) {
       deadline: actionable
         ? event.deadline || (samePhase ? previous?.deadline : null) || null
         : null,
+      // A newer undated reminder can arrive before an earlier extension.
+      deadlineSourceAt: actionable
+        ? event.deadline
+          ? event.receivedAt
+          : samePhase && previous.deadline
+            ? previous.deadlineSourceAt || previous.lastEventAt
+            : null
+        : null,
       deadlinePrecision: actionable
         ? event.deadlinePrecision ||
           (samePhase ? previous?.deadlinePrecision : null) ||
@@ -82,7 +90,8 @@ export function applyParcelEvent(previous, event, newId) {
       );
   }
   if (!fresh) {
-    // Backfilled history may provide ownership and posting direction without changing newer status.
+    // A later transit update cannot undo a real pickup, even when it arrived first.
+    // Keep the latest timestamp and never replace a newer deadline or a manual edit.
     parcel = {
       ...previous,
       title,
@@ -94,6 +103,36 @@ export function applyParcelEvent(previous, event, newId) {
       openingHours: previous.openingHours || event.openingHours || null,
       orderNumber: previous.orderNumber || event.orderNumber || null,
     };
+    if (
+      isTerminal(event.status) &&
+      (!isTerminal(previous.status) || previous.manualPickup)
+    ) {
+      Object.assign(parcel, {
+        status: event.status,
+        manualPickup: null,
+        manualDoneAt: null,
+        deadline: null,
+        deadlineSourceAt: null,
+        deadlinePrecision: null,
+        deadlineEvidence: null,
+        reviewReasons: [],
+      });
+    } else if (
+      previous.status === event.status &&
+      ["ready", "to_send"].includes(event.status) &&
+      event.deadline &&
+      (!previous.deadline ||
+        Date.parse(event.receivedAt) >
+          Date.parse(previous.deadlineSourceAt || previous.lastEventAt))
+    ) {
+      parcel.deadline = event.deadline;
+      parcel.deadlineSourceAt = event.receivedAt;
+      parcel.deadlinePrecision = event.deadlinePrecision;
+      parcel.deadlineEvidence = event.deadlineEvidence;
+      parcel.reviewReasons = (previous.reviewReasons || []).filter(
+        (r) => !r.startsWith("Termín zatím není známý"),
+      );
+    }
   }
 
   return parcel;

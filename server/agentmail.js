@@ -67,12 +67,28 @@ const makeClient = (apiKey) => {
     websockets: { connect: async () => agentMailSocket(apiKey) },
   };
 };
-export function parseAgentMessage(message) {
+export function parseAgentMessage(message, onInvalid = () => {}) {
+  const received = new Date(message.timestamp);
+  if (message.timestamp == null || !Number.isFinite(received.getTime())) {
+    onInvalid("Zpráva nemá platný čas přijetí. Zpracujte ji ručně.");
+    return null;
+  }
+  if (
+    [message.from, message.subject, message.text, message.html].some(
+      (v) => v != null && typeof v !== "string",
+    ) ||
+    (message.to != null && !Array.isArray(message.to))
+  ) {
+    onInvalid("Zpráva má neplatný formát. Zpracujte ji ručně.");
+    return null;
+  }
   const text =
     message.text ||
     convert((message.html || "").slice(0, 250000), { wordwrap: false });
-  if (text.length > 2 * 1024 * 1024)
-    throw new Error("message too large");
+  if (Buffer.byteLength(text) > 2 * 1024 * 1024) {
+    onInvalid("Zpráva přesahuje 2 MB. Zpracujte ji ručně.");
+    return null;
+  }
   return parseParcelEmail({
     from: message.from || "",
     subject: message.subject || "",
@@ -86,7 +102,7 @@ export function parseAgentMessage(message) {
         ...(text.match(/^(?:To|Komu|Příjemce):.*$/gim) || []),
       ].join(" "),
     ),
-    receivedAt: new Date(message.timestamp).toISOString(),
+    receivedAt: received.toISOString(),
   });
 }
 
@@ -114,7 +130,7 @@ export function createAgentMailWorker(
     if (!config) return;
     if (running) {
       requested = true;
-      return;
+      return { busy: true };
     }
     const current = generation;
     running = true;
@@ -148,12 +164,28 @@ export function createAgentMailWorker(
             item.messageId,
           );
           if (current !== generation) return;
-          const parsed = parseAgentMessage(message);
+          let issueReason;
+          const parsed = parseAgentMessage(message, (reason) => {
+            issueReason = reason;
+          });
           if (parsed) {
             const result=store.ingest(withFamily(parsed, getConfig()));
             if (!result.duplicate) count++;
             if(result.unmatched) store.recordImportIssue?.(importIssue({...message,receivedAt:message.timestamp},'Potvrzení nelze jednoznačně přiřadit k zásilce.'));
-          } else {ignored++;store.recordImportIssue?.(importIssue({...message,receivedAt:message.timestamp}));}
+          } else {
+            ignored++;
+            store.recordImportIssue?.(
+              importIssue(
+                {
+                  ...message,
+                  receivedAt: Number.isFinite(new Date(message.timestamp).getTime())
+                    ? message.timestamp
+                    : null,
+                },
+                issueReason,
+              ),
+            );
+          }
           store.meta.set(seen, true);
         }
         pageToken = page.nextPageToken;
@@ -169,6 +201,7 @@ export function createAgentMailWorker(
       store.meta.set("lastSuccessfulSync", new Date().toISOString());
       status({ error: null, lastChecked: new Date().toISOString() });
       await onChange();
+      return { ok: true, imported: count, ignored };
     } catch {
       if (current === generation) {
         store.meta.set("lastSync", {at:new Date().toISOString(),ok:false,error:"Zprávy se nepodařilo načíst. Automaticky to zkusíme znovu."});
@@ -176,6 +209,7 @@ export function createAgentMailWorker(
           error: "Zprávy se nepodařilo načíst. Zkusíme to znovu automaticky.",
         });
       }
+      return { error: true };
     } finally {
       running = false;
       status({ syncing: false });

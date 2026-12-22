@@ -430,8 +430,10 @@ export async function createApp(dependencies = {}) {
   });
   app.post("/api/sync", ownerOnly, async (_req, res) => {
     const result = readConfig().agentmail
-      ? (await agentmail.sync(), { ok: true })
+      ? await agentmail.sync()
       : await mail.sync();
+    if (!result || result.busy)
+      return res.status(409).json({ error: "Probíhá načítání. Zkuste to za chvíli." });
     res
       .status(result.error ? 502 : 200)
       .json(

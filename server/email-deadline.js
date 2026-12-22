@@ -58,6 +58,7 @@ export function extractDeadline(text, receivedAt) {
   const pattern =
     /(?:vyzved\w*|vyzved\w* si|odesl\w*|poslete|podejte|zastavte|ulozen\w*:?|ulozni doba|nejpozdeji|pick.?up|collect|ship|send)[^\n.!?]{0,65}?(?:\bdo\b|\bby\b|until|konci|nejpozdeji)\s*:?\s*(?:dne\s+)?(?:(?:pondeli|utery|stredy?|ctvrtka?|patku|soboty?|nedele)\s*)?(\d{1,2}\.\s*\d{1,2}\.(?:\s*\d{4})?|\d{4}-\d{2}-\d{2}|dnes|zitra)(?:[, ]*\s*(?:v|do|at)?\s*(\d{1,2}):(\d{2}))?/g;
   const dates = [];
+  let deadlineDay;
   for (const match of folded.matchAll(pattern)) {
     let y = received.year,
       m = received.month,
@@ -85,15 +86,21 @@ export function extractDeadline(text, receivedAt) {
       exact ? Number(match[2]) : 9,
       exact ? Number(match[3]) : 0,
     );
-    if (at)
+    if (at) {
+      const day = Date.UTC(y, m - 1, d);
+      if (deadlineDay !== undefined && deadlineDay !== day) return null;
+      deadlineDay = day;
       dates.push({
         at,
         precision: exact ? "time" : "date",
         evidence: match[0],
       });
+    }
   }
-  const unique = [...new Map(dates.map((d) => [d.at, d])).values()];
-  return unique.length === 1 ? unique[0] : null;
+  // An exact time refines a date-only summary for the same Prague day.
+  const times = dates.filter((date) => date.precision === "time");
+  if (new Set(times.map((date) => date.at)).size > 1) return null;
+  return times[0] ?? dates[0] ?? null;
 }
 
 // Forwarded Seznam messages retain the original envelope in the body.

@@ -109,12 +109,12 @@ test("failed message import is retried without exposing credentials or provider 
     factory,
   );
   try {
-    await worker.sync();
+    assert.equal((await worker.sync()).error, true);
     assert.equal(store.list().length, 0);
     assert.ok(worker.state().error);
     assert.ok(!JSON.stringify(worker.state()).includes("fixture-secret"));
     fail = false;
-    await worker.sync();
+    assert.equal((await worker.sync()).ok, true);
     assert.equal(store.list().length, 1);
     assert.equal(worker.state().error, null);
   } finally {
@@ -177,4 +177,55 @@ test("WebSocket transport sends header authentication and inbox subscription, th
   transport.emit("message", Buffer.from('{"type":"subscribed"}'));
   assert.equal(received, "subscribed");
   socket.close();
+});
+
+test("oversized and malformed AgentMail messages never block the next notice", async () => {
+  const store = createStore(":memory:");
+  let gets = 0;
+  const big = {
+    ...message,
+    messageId: "too-big",
+    text: "á".repeat(1024 * 1024 + 1),
+  };
+  const messages = [
+    big,
+    { ...message, messageId: "no-time", timestamp: "invalid" },
+    { ...message, messageId: "bad-text", text: {} },
+    message,
+  ];
+  const worker = createAgentMailWorker(
+    store,
+    () => config,
+    () => {},
+    () => ({
+      inboxes: {
+        messages: {
+          list: async () => ({ messages }),
+          get: async (_, id) => {
+            gets++;
+            return messages.find((m) => m.messageId === id);
+          },
+        },
+      },
+    }),
+  );
+  try {
+    await worker.sync();
+    assert.equal(store.meta.get("lastSync").ignored, 3);
+    await worker.sync();
+    assert.equal(gets, 4);
+    assert.equal(store.importIssues().length, 3);
+    const reasons = store
+      .importIssues()
+      .map((issue) => issue.reason)
+      .join(" ");
+    assert.match(reasons, /2 MB/);
+    assert.match(reasons, /čas přijetí/);
+    assert.match(reasons, /neplatný formát/);
+    assert.equal(store.list().length, 1);
+    assert.equal(worker.state().error, null);
+  } finally {
+    worker.stop();
+    store.close();
+  }
 });
