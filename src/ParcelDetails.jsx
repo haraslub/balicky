@@ -2,6 +2,7 @@ import { isTerminal } from "../shared/parcel-status.js";
 import { pickupUrgency } from "./deadline.js";
 import { parcelStatus } from "./inbox.js";
 import { reviewIssues, statusEvidence } from "./parcel-review.js";
+import PickupCode from "./PickupCode.jsx";
 import ReprocessEmail from "./ReprocessEmail.jsx";
 import React from "react";
 import { X, ExternalLink, Copy, Mail, Archive } from "lucide-react";
@@ -167,7 +168,7 @@ export default function ParcelDetails({
           <div className="pickup-code">
             <span>Kód pro vyzvednutí</span>
             <div>
-              <strong>{selected.pickupCode}</strong>
+              <PickupCode>{selected.pickupCode}</PickupCode>
               <button
                 className="icon-button"
                 aria-label="Kopírovat kód"

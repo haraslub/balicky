@@ -17,3 +17,9 @@ These captures use fictional parcels at 390 × 844. The [original concept](docs/
 5. Open **Nastavení** and expand each section. The demo describes account features without connecting to a mailbox. Test changes only in a separate disposable installation.
 
 Check a 320 × 568 phone and a desktop as well. The smallest screens omit the decorative locker and page dots to keep the confirmation button above the tabs. Verify long labels, missing codes and empty lists. Use only synthetic data in screenshots.
+
+## Pickup codes on narrow screens
+
+In a disposable checkout, try `888888`, `001234` and `WWMWMW012345` as the first demo pickup code in `server/demo.js`. Reload the demo after each change. At 393 px wide, the first code previously broke at the space between the two groups.
+
+Check the pass and the details dialog at 320, 361, 393 and 430 px. The entire code must stay on one line without clipping or horizontal scrolling. Resize with the pass open, wait for the font to load, then switch from a long code to a short one. The short code should return to full size. Copying `001 234` from the pass should put `001234` on the clipboard.

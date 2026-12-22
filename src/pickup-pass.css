@@ -138,14 +138,16 @@
 }
 .pass-code strong {
   display: block;
-  font-size: clamp(24px, calc(135cqi / var(--digits, 12)), 89px);
+  font-size: clamp(24px, 11.25cqi, 89px);
   letter-spacing: -0.025em;
   word-spacing: 0.05em;
   line-height: 1.1;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
-  user-select: all;
-  -webkit-user-select: all;
+}
+.pass-code .code-line {
+  margin-inline: -8px;
+  font-size: min(22.5cqi, 89px);
 }
 .pass-code button {
   margin: 3px auto 0;
@@ -267,7 +269,10 @@
     padding-top: 0;
   }
   .pass-code strong {
-    font-size: clamp(20px, calc(126cqi / var(--digits, 12)), 68px);
+    font-size: clamp(20px, 10.5cqi, 68px);
+  }
+  .pass-code .code-line {
+    font-size: min(21cqi, 68px);
   }
 }
 @media (max-height: 706px) {

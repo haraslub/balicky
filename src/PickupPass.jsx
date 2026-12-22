@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { pickupPlace } from "./location.js";
 import { displayCode, passDeadline, sameStop } from "./pickup-pass.js";
+import PickupCode from "./PickupCode.jsx";
 import "./pickup-pass.css";
 
 export default function PickupPass({
@@ -155,9 +156,7 @@ export default function PickupPass({
           {code ? (
             <>
               <span>Kód pro vyzvednutí</span>
-              <strong style={{ "--digits": Math.max(6, code.length) }}>
-                {displayCode(code)}
-              </strong>
+              <PickupCode>{displayCode(code)}</PickupCode>
               <button onClick={copy} aria-live="polite">
                 {copyState === "copied" ? <Check /> : <Copy size={21} />}
                 {copyState === "copied"

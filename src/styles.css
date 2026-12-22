@@ -515,10 +515,19 @@ dt {
   justify-content: space-between;
   gap: 8px;
 }
-.pickup-code strong {
+.pickup-code .code-line {
+  flex: 1;
+  min-width: 0;
   font-size: 30px;
   font-weight: 800;
+}
+.code-line {
+  white-space: nowrap;
   user-select: all;
+  -webkit-user-select: all;
+}
+.code-line > span {
+  display: inline-block;
 }
 pre {
   white-space: pre-wrap;
