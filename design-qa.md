@@ -1,17 +1,19 @@
-# Pickup pass visual reference
+# Balíčky visual checks
 
-| Design | Browser capture |
+| Pickup pass | Místa |
 | --- | --- |
-| ![Pickup pass concept](docs/pickup-pass/reference.png) | ![Pickup pass in the demo](docs/pickup-pass/browser.png) |
+| ![Pickup pass](docs/pickup-pass/browser.png) | ![Parcels grouped by address](docs/pickup-pass/places.png) |
+| Balíčky | Nastavení |
+| ![Parcels grouped by status](docs/pickup-pass/parcels.png) | ![Settings](docs/pickup-pass/settings.png) |
 
-Both images show a fictional pickup followed by another locker at the same address. The browser capture uses a 390 × 844 viewport at a device scale factor of 1.
+These captures use fictional parcels at 390 × 844. The [original concept](docs/pickup-pass/reference.png) inspired the pass. The three tabs stay visible throughout the app.
 
-## Reproduce the view
+## Reproduce the flow
 
-1. [Run the demo](README.md#try-it-locally) at phone width. Open the first pass before 18:00 Prague time to see the same relative deadline. Later in the day the sample rolls forward.
-2. Check that the code is readable on one line. Copy it and confirm the clipboard contains the six digits without display spacing.
-3. Swipe, use the dots or press the arrow keys to change parcels. Check the same-address hint and a date-only deadline.
-4. Tap **Místa**. The [places view](docs/pickup-pass/places.png) shows two lockers at one address, a separate stop and three parcels without an address. Tap a ready parcel for its pass and a parcel in transit for its details.
-5. Open **Filtry** to check the detailed list. Return through **Místa**, confirm each pickup and check **Archiv**. Reload to reset the demo.
+1. [Run the demo](README.md#try-it-locally) at phone width. The first ready pickup opens as a pass. Before 18:00 Prague time, the first deadline reads **Dnes do 18:00**. Later in the day the sample rolls forward.
+2. Copy the code and check that the clipboard contains six digits without display spacing. Swipe or press the arrow keys to move between passes. Check the same-address hint and a date-only deadline.
+3. Tap **Místa**. Two lockers share one address. Another stop appears below, followed by three parcels without addresses. Open a pickup, then open its details with the three dots.
+4. Tap **Balíčky**. Check the three ready parcels, one shipment to send and two parcels in transit. Confirm a pickup. Expand **Vyřízené**, open the parcel and select **Vrátit vyzvednutí**. Reload to reset the demo.
+5. Open **Nastavení** and expand each section. The demo describes account features without connecting to a mailbox. Test changes only in a separate disposable installation.
 
-Also check a short phone viewport, a wider screen, long labels and missing fields. Very short screens omit the decorative locker to keep the action visible. Use synthetic data for every screenshot.
+Check a 320 × 568 phone and a desktop as well. The smallest screens omit the decorative locker and page dots to keep the confirmation button above the tabs. Verify long labels, missing codes and empty lists. Use only synthetic data in screenshots.

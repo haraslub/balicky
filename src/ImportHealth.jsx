@@ -16,7 +16,6 @@ export default function ImportHealth({ settings }) {
   return (
     <details className="settings-card import-health">
       <summary>
-        E-mail ·{" "}
         {failed
           ? "Kontrola se nezdařila"
           : stale
@@ -53,10 +52,7 @@ export default function ImportHealth({ settings }) {
           </div>
         ))
       ) : (
-        <p>
-          Žádné zaznamenané problémy. Diagnostika sleduje nové importy od této
-          aktualizace.
-        </p>
+        <p>Žádné zaznamenané problémy.</p>
       )}
     </details>
   );

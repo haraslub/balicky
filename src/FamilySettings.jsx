@@ -1,3 +1,4 @@
+import { Users } from "lucide-react";
 import React, { useState } from "react";
 export function FamilySettings({ settings, onSaved, onError, demo }) {
   const [members, setMembers] = useState(
@@ -8,87 +9,89 @@ export function FamilySettings({ settings, onSaved, onError, demo }) {
     ),
     [busy, setBusy] = useState(false);
   return (
-    <details className="settings-card family-settings">
+    <details name="preferences">
       <summary>
-        Rodina <span>{members.length} členů</span>
+        <Users />
+        <span>
+          Rodina<small>Jména a e-mailové adresy</small>
+        </span>
       </summary>
       <p>
-        Jména a e-maily pro automatické přiřazení nových zásilek. Neznámého
-        příjemce lze vybrat v detailu balíčku.
+        Podle e-mailu přiřadíme balíček členu rodiny. Přidání jména samo o sobě
+        neuděluje přístup.
       </p>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (demo) return onError("Ukázka se neukládá.");
-          setBusy(true);
-          try {
-            await fetchFamily(members);
-            await onSaved();
-          } catch (e) {
-            onError(e.message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {members.map((member, index) => (
-          <div className="member-row" key={index}>
-            <label>
-              Jméno
-              <input
-                required
-                maxLength={40}
-                value={member.name}
-                onChange={(e) =>
-                  setMembers(
-                    members.map((m, i) =>
-                      i === index ? { ...m, name: e.target.value } : m,
-                    ),
-                  )
-                }
-              />
-            </label>
-            <label>
-              E-maily, oddělené čárkou
-              <input
-                value={member.emails}
-                onChange={(e) =>
-                  setMembers(
-                    members.map((m, i) =>
-                      i === index ? { ...m, emails: e.target.value } : m,
-                    ),
-                  )
-                }
-              />
-            </label>
+      {!demo && (
+        <>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+
+              setBusy(true);
+              try {
+                await fetchFamily(members);
+                await onSaved();
+              } catch (e) {
+                onError(e.message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {members.map((member, index) => (
+              <div className="member-row" key={index}>
+                <label>
+                  Jméno
+                  <input
+                    required
+                    maxLength={40}
+                    value={member.name}
+                    onChange={(e) =>
+                      setMembers(
+                        members.map((m, i) =>
+                          i === index ? { ...m, name: e.target.value } : m,
+                        ),
+                      )
+                    }
+                  />
+                </label>
+                <label>
+                  E-maily, oddělené čárkou
+                  <input
+                    value={member.emails}
+                    onChange={(e) =>
+                      setMembers(
+                        members.map((m, i) =>
+                          i === index ? { ...m, emails: e.target.value } : m,
+                        ),
+                      )
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() =>
+                    setMembers(members.filter((_, i) => i !== index))
+                  }
+                >
+                  Odebrat
+                </button>
+              </div>
+            ))}
             <button
               type="button"
-              className="text-button"
-              onClick={() => setMembers(members.filter((_, i) => i !== index))}
+              className="button secondary"
+              disabled={members.length >= 12}
+              onClick={() => setMembers([...members, { name: "", emails: "" }])}
             >
-              Odebrat
+              + Člen rodiny
+            </button>{" "}
+            <button className="button primary" disabled={busy}>
+              Uložit rodinu
             </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className="button secondary"
-          disabled={members.length >= 12}
-          onClick={() => setMembers([...members, { name: "", emails: "" }])}
-        >
-          + Člen rodiny
-        </button>{" "}
-        <button className="button primary" disabled={busy}>
-          Uložit rodinu
-        </button>
-      </form>
-      <details>
-        <summary>Přístup z dalšího telefonu</summary>
-        <p>
-          Telefon potřebuje Tailscale a povolený účet. Přidání jména zde samo o
-          sobě přístup k aplikaci neuděluje.
-        </p>
-      </details>
+          </form>
+        </>
+      )}
     </details>
   );
 }

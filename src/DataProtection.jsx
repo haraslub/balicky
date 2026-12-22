@@ -1,3 +1,4 @@
+import { ShieldCheck } from "lucide-react";
 import React, { useState } from "react";
 import { api } from "./api.js";
 const date = (value) =>
@@ -6,9 +7,24 @@ const date = (value) =>
     timeStyle: "short",
     timeZone: "Europe/Prague",
   }).format(new Date(value));
-export default function DataProtection({ settings, onSaved, onError }) {
+export default function DataProtection({ settings, demo, onSaved, onError }) {
   const [busy, setBusy] = useState(false);
   const protection = settings?.dataProtection;
+  if (demo)
+    return (
+      <details name="preferences">
+        <summary>
+          <ShieldCheck />
+          <span>
+            Data a zálohy<small>Uchování zpráv a obnova dat</small>
+          </span>
+        </summary>
+        <p>
+          Po přihlášení můžete nastavit denní šifrovanou zálohu a dobu uchování
+          e-mailů.
+        </p>
+      </details>
+    );
   if (!protection) return null;
   const { config, status } = protection;
   async function save(patch) {
@@ -26,14 +42,19 @@ export default function DataProtection({ settings, onSaved, onError }) {
     }
   }
   return (
-    <details className="settings-card">
+    <details name="preferences">
       <summary>
-        Data a zálohy ·{" "}
-        {status?.ok
-          ? "Ověřeno"
-          : status
-            ? "Vyžaduje kontrolu"
-            : "Čeká na první zálohu"}
+        <ShieldCheck />
+        <span>
+          Data a zálohy
+          <small>
+            {status?.ok
+              ? "Ověřeno"
+              : status
+                ? "Vyžaduje kontrolu"
+                : "Čeká na první zálohu"}
+          </small>
+        </span>
       </summary>
       <fieldset className="preference-options" disabled={busy}>
         <label>

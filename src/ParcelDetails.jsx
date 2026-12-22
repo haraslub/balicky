@@ -1,3 +1,5 @@
+import { pickupUrgency } from "./deadline.js";
+import { parcelStatus } from "./inbox.js";
 import { reviewIssues, statusEvidence } from "./parcel-review.js";
 import ReprocessEmail from "./ReprocessEmail.jsx";
 import React from "react";
@@ -7,11 +9,9 @@ export default function ParcelDetails({
   selected,
   detailRef,
   setSelected,
-  Carrier,
   session,
   settings,
   patchParcel,
-  names,
   demo,
   dateLabel,
   setToast,
@@ -21,6 +21,7 @@ export default function ParcelDetails({
 }) {
   const evidence = statusEvidence(selected, messages);
   const issues = reviewIssues(selected);
+  const urgency = !selected.archived && pickupUrgency(selected);
   return (
     <div className="modal-backdrop" onClick={() => setSelected(null)}>
       <dialog
@@ -34,7 +35,9 @@ export default function ParcelDetails({
         }}
       >
         <div className="detail-top">
-          <Carrier name={selected.carrier} />
+          <strong>
+            {selected.carrier} · {parcelStatus(selected, Date.now())}
+          </strong>
           <button
             autoFocus
             className="icon-button"
@@ -44,17 +47,16 @@ export default function ParcelDetails({
             <X size={21} />
           </button>
         </div>
-        <p className="eyebrow">
-          {selected.carrier} ·{" "}
-          {selected.direction === "incoming"
-            ? "PŘÍCHOZÍ ZÁSILKA"
-            : "ODCHOZÍ ZÁSILKA"}
-        </p>
         <h2 id="detail-title">
           {selected.contents?.summary || selected.title || selected.source}
         </h2>
         <p>
-          {selected.owner || "Nepřiřazeno"} · {selected.carrier}
+          {selected.owner || "Nepřiřazeno"} ·{" "}
+          {selected.direction === "outgoing"
+            ? "Odchozí zásilka"
+            : selected.direction === "incoming"
+              ? "Příchozí zásilka"
+              : "Směr neznámý"}
         </p>
         {selected.contents ? (
           <section aria-label="Obsah zásilky">
@@ -73,6 +75,98 @@ export default function ParcelDetails({
           selected.status === "ready" && (
             <p className="fine-print">Obsah zatím není z e-mailů známý.</p>
           )
+        )}
+        {selected.manualPickup && (
+          <button
+            className="button secondary"
+            onClick={() => patchParcel(selected, { collected: false })}
+          >
+            Vrátit vyzvednutí
+          </button>
+        )}
+        <p className="fine-print" aria-live="polite">
+          {evidence.kind === "manual"
+            ? `Označeno ručně · ${dateLabel(evidence.at)}`
+            : evidence.kind === "email"
+              ? `Potvrzeno e-mailem · ${dateLabel(evidence.at)} · ${evidence.subject}`
+              : evidence.kind === "user_message"
+                ? "Podle vámi dodané zprávy · čas přijetí není známý."
+                : "Potvrzující e-mail zatím není dostupný."}
+        </p>
+        {issues.length > 0 && (
+          <div className="notice warning">
+            {issues.map((issue) => (
+              <p key={issue}>{issue}</p>
+            ))}
+          </div>
+        )}
+        {demo && <p className="notice">Toto je smyšlená ukázková zásilka.</p>}
+        {selected.reviewReasons.length > 0 && (
+          <div className="notice warning">
+            {selected.reviewReasons.map((r) => (
+              <p key={r}>{r}</p>
+            ))}
+          </div>
+        )}
+        <dl>
+          <dt>
+            Termín {selected.status === "to_send" ? "odeslání" : "vyzvednutí"}
+          </dt>
+          <dd>
+            {selected.deadline
+              ? dateLabel(selected.deadline, selected.deadlinePrecision)
+              : "Zatím neuveden"}
+            {urgency && <small>{urgency.label}</small>}
+            {selected.deadlinePrecision === "date" && (
+              <small>Přesný čas není v e-mailu uveden.</small>
+            )}
+          </dd>
+          <dt>Místo</dt>
+          <dd>
+            {selected.location || "Zatím neuvedeno"}
+            {selected.location && (
+              <a
+                className="map-link"
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selected.location)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Otevřít mapu <ExternalLink size={14} />
+              </a>
+            )}
+          </dd>
+          {selected.openingHours && (
+            <>
+              <dt>Otevírací doba</dt>
+              <dd>{selected.openingHours}</dd>
+            </>
+          )}
+          <dt>Sledovací číslo</dt>
+          <dd className="tracking">
+            {selected.tracking || "V e-mailu nebylo rozpoznáno"}
+          </dd>
+        </dl>
+        {selected.pickupCode && (
+          <div className="pickup-code">
+            <span>Kód pro vyzvednutí</span>
+            <div>
+              <strong>{selected.pickupCode}</strong>
+              <button
+                className="icon-button"
+                aria-label="Kopírovat kód"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(selected.pickupCode);
+                    setToast("Kód zkopírován.");
+                  } catch {
+                    setToast("Kód můžete vybrat a zkopírovat ručně.");
+                  }
+                }}
+              >
+                <Copy size={20} />
+              </button>
+            </div>
+          </div>
         )}
         {session?.viewer?.admin !== false && (
           <ParcelFamilyFields
@@ -110,103 +204,6 @@ export default function ParcelDetails({
         {!!selected.sharedWith?.length && (
           <p>Sdíleno: {selected.sharedWith.join(", ")}</p>
         )}
-        {selected.manualPickup && (
-          <button
-            className="button secondary"
-            onClick={() => patchParcel(selected, { collected: false })}
-          >
-            Vrátit vyzvednutí
-          </button>
-        )}
-        <span className={`status-pill ${selected.status}`}>
-          <span />
-          {selected.status === "collected" && selected.direction === "outgoing"
-            ? "Doručeno příjemci"
-            : names[selected.status]}
-        </span>
-        <p className="fine-print" aria-live="polite">
-          {evidence.kind === "manual"
-            ? `Označeno ručně · ${dateLabel(evidence.at)}`
-            : evidence.kind === "email"
-              ? `Potvrzeno e-mailem · ${dateLabel(evidence.at)} · ${evidence.subject}`
-              : evidence.kind === "user_message"
-                ? "Podle vámi dodané zprávy · čas přijetí není známý."
-                : "Potvrzující e-mail zatím není dostupný."}
-        </p>
-        {issues.length > 0 && (
-          <div className="notice warning">
-            {issues.map((issue) => (
-              <p key={issue}>{issue}</p>
-            ))}
-          </div>
-        )}
-        {demo && <p className="notice">Toto je smyšlená ukázková zásilka.</p>}
-        {selected.reviewReasons.length > 0 && (
-          <div className="notice warning">
-            {selected.reviewReasons.map((r) => (
-              <p key={r}>{r}</p>
-            ))}
-          </div>
-        )}
-        <dl>
-          <dt>
-            Termín {selected.status === "to_send" ? "odeslání" : "vyzvednutí"}
-          </dt>
-          <dd>
-            {selected.deadline
-              ? dateLabel(selected.deadline, selected.deadlinePrecision)
-              : "Zatím neuveden"}
-            {selected.deadlinePrecision === "date" && (
-              <small>Přesný čas není v e-mailu uveden.</small>
-            )}
-          </dd>
-          <dt>Místo</dt>
-          <dd>
-            {selected.location || "Zatím neuvedeno"}
-            {selected.location && (
-              <a
-                className="map-link"
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selected.location)}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Otevřít mapu <ExternalLink size={14} />
-              </a>
-            )}
-          </dd>
-          {selected.openingHours && (
-            <>
-              <dt>Otevírací doba</dt>
-              <dd>{selected.openingHours}</dd>
-            </>
-          )}
-          <dt>Sledovací číslo</dt>
-          <dd className="tracking">
-            {selected.tracking || "V e-mailu nebylo rozpoznáno"}
-          </dd>
-        </dl>
-        {selected.pickupCode && (
-          <div className="pickup-code">
-            <span>KÓD PRO VYZVEDNUTÍ</span>
-            <div>
-              <strong>{selected.pickupCode}</strong>
-              <button
-                className="icon-button"
-                aria-label="Kopírovat kód"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(selected.pickupCode);
-                    setToast("Kód zkopírován.");
-                  } catch {
-                    setToast("Kód můžete vybrat a zkopírovat ručně.");
-                  }
-                }}
-              >
-                <Copy size={20} />
-              </button>
-            </div>
-          </div>
-        )}
         {session?.viewer?.admin !== false && !demo && (
           <ReprocessEmail
             key={selected.id}
@@ -218,34 +215,36 @@ export default function ParcelDetails({
             }}
           />
         )}
-        <h3>Zdrojové zprávy</h3>
-        {messages.length ? (
-          messages.map((m) => (
-            <details className="source-message" key={m.fingerprint}>
-              <summary>
-                <Mail size={16} />
-                <span>
-                  {m.subject}
-                  <small>
-                    {m.kind === "user_message"
-                      ? "Dodáno uživatelem"
-                      : dateLabel(m.receivedAt)}
-                  </small>
-                </span>
-              </summary>
-              <pre>
-                {m.sourceText ||
-                  "Obsah e-mailu odstraněn podle nastavení uchovávání. Stav a datum zůstávají uložené."}
-              </pre>
-            </details>
-          ))
-        ) : (
-          <p className="fine-print">
-            {demo
-              ? "Ukázka: skutečný e-mail se zde zobrazí po připojení schránky."
-              : "Načítám zdrojové zprávy…"}
-          </p>
-        )}
+        <details>
+          <summary>Zdrojové zprávy</summary>
+          {messages.length ? (
+            messages.map((m) => (
+              <details className="source-message" key={m.fingerprint}>
+                <summary>
+                  <Mail size={16} />
+                  <span>
+                    {m.subject}
+                    <small>
+                      {m.kind === "user_message"
+                        ? "Dodáno uživatelem"
+                        : dateLabel(m.receivedAt)}
+                    </small>
+                  </span>
+                </summary>
+                <pre>
+                  {m.sourceText ||
+                    "Obsah e-mailu odstraněn podle nastavení uchovávání. Stav a datum zůstávají uložené."}
+                </pre>
+              </details>
+            ))
+          ) : (
+            <p className="fine-print">
+              {demo
+                ? "Ukázka: skutečný e-mail se zde zobrazí po připojení schránky."
+                : "Načítám zdrojové zprávy…"}
+            </p>
+          )}
+        </details>
         <button
           className="button secondary full-width"
           onClick={() => archive(selected)}

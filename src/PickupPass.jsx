@@ -8,7 +8,7 @@ import {
   Circle,
   Clock,
   Copy,
-  MapPin,
+  List,
   MoreHorizontal,
   Package,
 } from "lucide-react";
@@ -86,7 +86,7 @@ export default function PickupPass({
     >
       <header className="pass-header">
         <button onClick={() => select(null)} disabled={saving}>
-          <MapPin size={22} /> Místa
+          <List size={22} /> Seznam
         </button>
         <span aria-live="polite" aria-atomic="true">
           {index + 1} ze {passes.length}

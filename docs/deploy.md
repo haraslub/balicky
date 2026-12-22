@@ -81,11 +81,11 @@ Open your HTTPS address in a private browser window. You should see a sign-in sc
 
 ## 5. Connect a mailbox
 
-Choose one receiving method in **Nastavení** (Settings). Use a dedicated mailbox because the app stores source text for matching notices.
+Choose one receiving method in **Nastavení → E-mail**. Use a dedicated mailbox because the app stores source text for matching notices.
 
 ### IMAP
 
-1. Open **Připojit schránku**. Enter the receiving email address, your provider’s IMAP host and a mailbox or application password. The connection uses TLS on port 993.
+1. Open **Připojit schránku · IMAP**. Enter the receiving email address, your provider’s IMAP host and a mailbox or application password. The connection uses TLS on port 993.
 2. Select **Ověřit a připojit**. The app checks read-only access to INBOX before saving the credentials.
 3. In your everyday mailbox, create rules that forward **copies** of carrier and marketplace shipping messages to the receiving address. Keep the originals and avoid forwarding loops. Include delivery confirmations if you want automatic completion.
 4. If you want owner labels, add names and original recipient addresses under **Rodina** before forwarding messages. Assignment requires one matching member and a preserved recipient address.
@@ -98,10 +98,10 @@ Enter the inbox address and API key in the AgentMail section. Select **Ověřit 
 
 ## 6. Check a delivery and a backup
 
-1. Forward a recent shipping notice. In **Nastavení → E-mail**, check **Poslední úspěšná kontrola** for the last successful import check.
-2. Look under **Vše**. Open the parcel and compare the tracking number, pickup location and deadline with the message. Check **Ke kontrole** and **Nerozpoznané zprávy** if information is missing.
+1. Forward a recent shipping notice. In **Nastavení → E-mail → Stav importu**, check **Poslední úspěšná kontrola** for the last successful import check.
+2. Open **Balíčky**. Select the parcel and tap the three dots if a pickup pass opens. Compare the tracking number, pickup location and deadline with the message. Check **Ke kontrole** and **Nerozpoznané zprávy** if information is missing.
 3. In **Nastavení → Data a zálohy**, select **Zálohovat a ověřit nyní**. Wait for **Ověřeno**, then [export the backup and test recovery](operations.md#back-up-and-verify).
-4. On an iPhone, open the HTTPS address in Safari, use **Share → Add to Home Screen**, then launch the installed app. Open **Upozornění**, enable notifications and send a test. Repeat on each device.
+4. On an iPhone, open the HTTPS address in Safari, use **Share → Add to Home Screen**, then launch the installed app. Open **Nastavení → Upozornění**, enable notifications and send a test. Repeat on each device.
 
 ## Troubleshooting
 

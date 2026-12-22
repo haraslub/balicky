@@ -10,18 +10,16 @@ A self-hosted parcel inbox for households that receive Czech delivery emails. Fo
 ## How it works
 
 1. **Receive a notice.** The app reads a dedicated IMAP inbox every two minutes, or listens for AgentMail events. It leaves the original messages and their read flags alone.
-2. **Plan a pickup.** On phones, the first ready parcel opens as a pass. Swipe between passes or tap **Místa** to see all active parcels by address. Stops with the earliest pickup deadlines come first. Parcels without an address appear under **Zatím bez místa**. Tap an address for Google Maps or a parcel for its pass or details.
-3. **Confirm collection.** **Potvrdit vyzvednutí** marks the displayed parcel as collected. For multiple pickups at one address, open **Filtry** and choose **Vyzvednout** to confirm them together. Group confirmation is unavailable in the demo. A later carrier confirmation takes precedence over a manual change.
+2. **Plan a pickup.** On phones, the first ready parcel opens as a pass. Swipe between passes or use the three tabs below. Tap a ready parcel to open its pass and the three dots for details.
+3. **Confirm collection.** **Potvrdit vyzvednutí** marks the displayed parcel as collected. For several ready pickups at one address, use the confirmation button under that stop in **Místa**. Group confirmation is unavailable in the demo.
 
-| Czech label | What you can do |
+| Tab | What you can do |
 | --- | --- |
-| Vyzvednout | Find incoming parcels ready for collection |
-| Odeslat | Check outgoing parcels that need shipping |
-| Vše | See all active parcels, including those in transit |
-| Ke kontrole | Review missing details and expired notices under the extra filters |
-| Archiv | Revisit completed, returned and archived parcels |
-| Nastavení | Manage mailbox access, family names and backups |
-| Upozornění | Set arrival and deadline reminders on each device |
+| Místa | Plan stops by address, starting with the earliest pickup deadline. Tap an address for Google Maps. Parcels without an address appear last. |
+| Balíčky | Find pickups, outgoing parcels, shipments in transit and notices needing review. Expand **Vyřízené** to see completed or archived parcels and undo manual pickups. |
+| Nastavení | Set reminders on this device. Administrators can also connect email, assign family members and manage backups. |
+
+[See all three tabs and the pickup pass](design-qa.md)
 
 ## Try it locally
 
