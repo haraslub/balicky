@@ -23,6 +23,7 @@ const dateLabel = (date, precision = "time") =>
   }).format(new Date(date));
 function App() {
   const detailRef = useRef(null);
+  const refreshId = useRef(0);
 
   const [session, setSession] = useState(null),
     [demo, setDemo] = useState(
@@ -44,18 +45,26 @@ function App() {
       detailRef.current.showModal();
   }, [selected]);
   async function refresh() {
+    const request = ++refreshId.current;
     try {
       if (demo) {
-        setParcels((await api("/demo")).parcels);
+        const data = await api("/demo");
+        if (request === refreshId.current) setParcels(data.parcels);
         return;
       }
       const sess = await api("/session");
+      if (request !== refreshId.current) return;
       if (sess.authenticated) {
         const [data, config] = await Promise.all([
           api("/parcels"),
           api("/settings"),
         ]);
+        if (request !== refreshId.current) return;
         setParcels(data.parcels);
+        setSelected(
+          (current) =>
+            current && (data.parcels.find((p) => p.id === current.id) ?? null),
+        );
         setSettings(config);
       } else {
         setParcels([]);
@@ -65,9 +74,9 @@ function App() {
       setSession(sess);
       setError("");
     } catch (e) {
-      setError(e.message);
+      if (request === refreshId.current) setError(e.message);
     } finally {
-      setLoading(false);
+      if (request === refreshId.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -88,16 +97,22 @@ function App() {
     const timer = setTimeout(() => setToast(""), 4500);
     return () => clearTimeout(timer);
   }, [toast]);
-  async function openParcel(p) {
+  function openParcel(p) {
     setSelected(p);
     setMessages([]);
-    if (!demo)
-      try {
-        setMessages((await api(`/parcels/${p.id}/messages`)).messages);
-      } catch (e) {
-        setError(e.message);
-      }
   }
+  useEffect(() => {
+    if (!selected || demo) return;
+    const controller = new AbortController();
+    api(`/parcels/${selected.id}/messages`, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setMessages(data.messages);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setError(error.message);
+      });
+    return () => controller.abort();
+  }, [demo, selected?.id, selected?.lastEventAt]);
   async function archive(p) {
     if (demo) {
       await patchParcel(p, { archived: !p.archived });
@@ -153,7 +168,15 @@ function App() {
       }
       await api("/parcels/" + parcel.id, {
         method: "PATCH",
-        body: JSON.stringify(patch),
+        body: JSON.stringify(
+          "collected" in patch
+            ? {
+                ...patch,
+                lastEventAt: parcel.lastEventAt,
+                pickupAt: parcel.manualPickup?.at,
+              }
+            : patch,
+        ),
       });
       await refresh();
       setSelected(null);
@@ -166,7 +189,12 @@ function App() {
       );
       return true;
     } catch (e) {
+      if (e.status === 409 || e.status === 404) {
+        setSelected(null);
+        await refresh();
+      }
       setError(e.message);
+      return false;
     }
   }
   if (loading)
@@ -219,7 +247,9 @@ function App() {
             }
             try {
               await api("/logout", { method: "POST" });
+              refreshId.current++;
               setSession({ authenticated: false });
+              setSelected(null);
               setSettings(null);
               setParcels([]);
               setPage("parcels");

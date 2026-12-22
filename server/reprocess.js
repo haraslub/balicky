@@ -4,6 +4,8 @@ export function previewReprocess(parcel, messages) {
   for (const message of [...messages].sort(
     (a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt),
   )) {
+    // Retention deliberately keeps metadata without keeping the original text.
+    if (!message.parserInput?.text && !message.sourceText) continue;
     const input = message.parserInput || {
       from: message.carrier === "Alza" ? "legacy@alza.cz" : message.carrier,
       subject: message.subject,

@@ -15,6 +15,7 @@ export function parseCarrierEmail({
   subject,
   text,
   body,
+  rawText = text,
   normalized,
   all,
   receivedAt,
@@ -28,11 +29,19 @@ export function parseCarrierEmail({
   const compactPickup = body.match(
     /(?:připraven[oa]|pripraven[oa])\s+k\s+(?:výdeji|vydeji)!\s*heslo\s+([A-Z0-9]{4,12})\.\s*(?:zásilka|zasilka)\s+(Z\d{8,14})\.\s*((?:Po|Út|Ut|St|Čt|Ct|Pá|Pa|So|Ne)[^.\n]{1,100})\.\s*([^\n]{5,200})/i,
   );
+  const packetaIds = new Set(
+    Array.from(
+      rawText.matchAll(
+        /https?:\/\/tracking\.(?:packeta\.com|zasilkovna\.cz)(?=[/?])[^\s<>]*?[?&]id=(Z?\d{8,14})\b/gi,
+      ),
+      (m) => m[1].toUpperCase(),
+    ),
+  );
+  const packetaId = packetaIds.size === 1 ? [...packetaIds][0] : null;
   const carrier =
     carriers.find(([, r]) => r.test(fold(from)))?.[0] ||
     carriers.find(([, r]) => r.test(all))?.[0] ||
-    (compactPickup ? "Zásilkovna" : null) ||
-    null;
+    (compactPickup || packetaId ? "Zásilkovna" : null);
   const isVinted = /vinted/.test(all);
   const explicitSource = body
     .match(
@@ -120,11 +129,9 @@ export function parseCarrierEmail({
       /(?:číslo\s+(?:zásilky|balíku)|sledovací\s+číslo|tracking\s*(?:number|id)|shipment\s*(?:number|id)|zásilka\s+č\.?|balíku?\s+č\.?|nákladov(?:ý\s+list|ým\s+listem)\s+č\.?|waybill\s+(?:number|no\.?))[\s:#]*([A-Z0-9][A-Z0-9-]{5,34})/i,
     )?.[1] ||
     body.match(/\bZ\d{8,14}\b/)?.[0] ||
-    body.match(
-      /(?:tracking\.packeta\.com|tracking\.zasilkovna\.cz)[^\s]*[?&]id=([A-Z0-9-]+)/i,
-    )?.[1] ||
+    (carrier === "Zásilkovna" && packetaId) ||
     body.match(/\b(?:NB|RR|DR)\d{8,14}[A-Z]{1,2}\b/)?.[0] ||
-    input.text?.match(/[?&]parcelNumber=(\d{10,20})/i)?.[1] ||
+    rawText.match(/[?&]parcelNumber=(\d{10,20})/i)?.[1] ||
     body.match(/(?:balík|zásilka)\s+(\d{9,20})\b/i)?.[1] ||
     null;
   if (
@@ -152,15 +159,27 @@ export function parseCarrierEmail({
     /kod pro odeslani predmetu|bezstitkove odeslani|pin pro ulozeni baliku|pin kod pro oznaceni|prodali jste|prodala jste|predmet jste prodal|predmet je prodan|prodal se|item (?:has )?sold|you.?ve sold|odeslete|poslete|podejte|ship (?:the|your)/.test(
       normalized,
     );
+  // Delivery to a pickup point still requires the recipient to collect it.
+  const atPickupPoint =
+    /\b(?:byla dorucena|byl dorucen|(?:dorucili jsme|jsme vam dorucili)[^.!?\n]{0,60})\s+(?:do|na)\s+(?:(?:vaseho|vydejniho|vydejni|zvoleneho|zvolene)\s+)*(?:z-?box|alzabox|parcelbox|box|misto|pobock|balikovn|parcelshop)|\bhas been delivered to (?:a |the |your )?(?:locker|pickup point|parcel shop)/.test(
+      normalized,
+    );
   let status = "unknown";
   if (
-    /vraci se|se vraci|byla vracena odesilateli|bylo vraceno odesilateli|has been returned to sender|returning to sender/.test(
+    /\b(?:vraci se|se vraci|byla vracena odesilateli|bylo vraceno odesilateli|has been returned to sender|returning to sender)\b/.test(
       normalized,
     )
   )
     status = "returned";
   else if (
-    /nyni je balik ve vasich rukou|dorucili jsme (?:vam|vas)|jsme vam dorucili|byla dorucena|has been delivered|byla vyzvednuta|byl vyzvednut|uspesne vyzvedn|byla vydana|predana prijemci|collected by|has been collected|delivered to recipient/.test(
+    /\b(?:nyni je balik ve vasich rukou|byla vyzvednuta|byl vyzvednut|uspesne vyzvedn\w*|byla vydana|predana prijemci|collected by|has been collected|delivered to recipient)\b/.test(
+      normalized,
+    )
+  )
+    status = "collected";
+  else if (atPickupPoint) status = "ready";
+  else if (
+    /\b(?:dorucili jsme (?:vam|vas\w*)|jsme vam dorucili|byla dorucena|has been delivered)\b/.test(
       normalized,
     )
   )

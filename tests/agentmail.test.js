@@ -109,12 +109,12 @@ test("failed message import is retried without exposing credentials or provider 
     factory,
   );
   try {
-    await worker.sync();
+    assert.equal((await worker.sync()).error, true);
     assert.equal(store.list().length, 0);
     assert.ok(worker.state().error);
     assert.ok(!JSON.stringify(worker.state()).includes("fixture-secret"));
     fail = false;
-    await worker.sync();
+    assert.equal((await worker.sync()).ok, true);
     assert.equal(store.list().length, 1);
     assert.equal(worker.state().error, null);
   } finally {
@@ -177,4 +177,43 @@ test("WebSocket transport sends header authentication and inbox subscription, th
   transport.emit("message", Buffer.from('{"type":"subscribed"}'));
   assert.equal(received, "subscribed");
   socket.close();
+});
+
+test("oversized AgentMail text records one issue and never blocks the following notice", async () => {
+  const store = createStore(":memory:");
+  let gets = 0;
+  const big = {
+    ...message,
+    messageId: "too-big",
+    text: "á".repeat(1024 * 1024 + 1),
+  };
+  const worker = createAgentMailWorker(
+    store,
+    () => config,
+    () => {},
+    () => ({
+      inboxes: {
+        messages: {
+          list: async () => ({ messages: [big, message] }),
+          get: async (_, id) => {
+            gets++;
+            return id === big.messageId ? big : message;
+          },
+        },
+      },
+    }),
+  );
+  try {
+    await worker.sync();
+    assert.equal(store.meta.get("lastSync").ignored, 1);
+    await worker.sync();
+    assert.equal(gets, 2);
+    assert.equal(store.importIssues().length, 1);
+    assert.match(store.importIssues()[0].reason, /2 MB/);
+    assert.equal(store.list().length, 1);
+    assert.equal(worker.state().error, null);
+  } finally {
+    worker.stop();
+    store.close();
+  }
 });

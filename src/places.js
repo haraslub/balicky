@@ -5,7 +5,7 @@ export function readyForPickup(parcel, now) {
   return (
     parcel.status === "ready" &&
     parcel.direction === "incoming" &&
-    (effectiveDeadline(parcel) ?? Infinity) >= now
+    (effectiveDeadline(parcel) ?? Infinity) > now
   );
 }
 

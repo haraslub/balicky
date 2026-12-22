@@ -89,3 +89,20 @@ test('reminder timing is selectable and disabled preferences never deliver', () 
  assert.equal(dueReminders([p],now,{...prefs,hours:[1]}).length,0);
  assert.equal(dueReminders([p],new Date('2026-01-02'),prefs).length,0);
 });
+
+test("date-only reminders agree with pickup passes through Prague midnight", () => {
+  const p = {
+    id: "day",
+    status: "ready",
+    direction: "incoming",
+    deadlinePrecision: "date",
+    deadline: "2026-09-30T07:00:00Z",
+  };
+  const prefs = { enabled: true, arrival: false, hours: [], overdue: true };
+  for (const time of ["2026-09-30T07:01:00Z", "2026-09-30T21:59:59Z"])
+    assert.deepEqual(dueReminders([p], new Date(time), prefs), []);
+  assert.match(
+    dueReminders([p], new Date("2026-09-30T22:00:00Z"), prefs)[0].key,
+    /:due$/,
+  );
+});

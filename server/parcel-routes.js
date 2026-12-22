@@ -1,3 +1,4 @@
+import { effectiveDeadline } from "../shared/deadline.js";
 import { isTerminal } from "../shared/parcel-status.js";
 import { randomUUID } from "node:crypto";
 import { pickupPlace } from "../shared/location.js";
@@ -19,7 +20,8 @@ export function registerParcelRoutes(
         (typeof batchId !== "string" || batchId.length > 80))
     )
       return res.status(400).json({ error: "Neplatná skupina zásilek." });
-    const parcels = ids.map((id) => store.list().find((p) => p.id === id));
+    const byId = new Map(store.list().map((p) => [p.id, p]));
+    const parcels = ids.map((id) => byId.get(id));
     if (parcels.some((p) => !p || !visible(req, p)))
       return res.status(404).json({ error: "Zásilka není dostupná." });
     if (action === "collect") {
@@ -31,6 +33,7 @@ export function registerParcelRoutes(
           (p) =>
             p.status !== "ready" ||
             p.direction !== "incoming" ||
+            (effectiveDeadline(p) ?? Infinity) <= Date.now() ||
             p.archived ||
             p.manualDoneAt,
         )
@@ -88,6 +91,32 @@ export function registerParcelRoutes(
     const patch = req.body || {};
     if (typeof patch !== "object" || Array.isArray(patch))
       return res.status(400).json({ error: "Neplatná změna." });
+    if ("collected" in patch) {
+      if (
+        typeof patch.collected !== "boolean" ||
+        Object.keys(patch).some(
+          (k) => !["collected", "lastEventAt", "pickupAt"].includes(k),
+        )
+      )
+        return res.status(400).json({ error: "Neplatná změna." });
+      const invalid = patch.collected
+        ? existing.status !== "ready" ||
+          existing.direction !== "incoming" ||
+          existing.manualDoneAt ||
+          (effectiveDeadline(existing) ?? Infinity) <= Date.now()
+        : !existing.manualPickup || existing.manualPickup.at !== patch.pickupAt;
+      if (
+        existing.archived ||
+        existing.lastEventAt !== patch.lastEventAt ||
+        invalid
+      )
+        return res
+          .status(409)
+          .json({ error: "Zásilka se změnila. Zkontrolujte aktuální stav." });
+      store.updateDetails(existing.id, { collected: patch.collected });
+      await changed();
+      return res.json({ ok: true });
+    }
     if ("done" in patch) {
       if (
         typeof patch.done !== "boolean" ||
@@ -118,10 +147,7 @@ export function registerParcelRoutes(
     if (
       !Object.keys(patch).length ||
       Object.keys(patch).some(
-        (k) =>
-          !["archived", "owner", "source", "collected", "sharedWith"].includes(
-            k,
-          ),
+        (k) => !["archived", "owner", "source", "sharedWith"].includes(k),
       ) ||
       ("sharedWith" in patch &&
         (!Array.isArray(patch.sharedWith) ||
@@ -135,9 +161,7 @@ export function registerParcelRoutes(
         (k) =>
           k in patch && (typeof patch[k] !== "string" || patch[k].length > 80),
       ) ||
-      ["archived", "collected"].some(
-        (k) => k in patch && typeof patch[k] !== "boolean",
-      )
+      ("archived" in patch && typeof patch.archived !== "boolean")
     )
       return res.status(400).json({ error: "Neplatná změna." });
     const parcel = store.updateDetails(req.params.id, patch);

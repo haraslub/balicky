@@ -1,3 +1,4 @@
+import { effectiveDeadline } from "../shared/deadline.js";
 import webpush from "web-push";
 import { hash } from "./parser.js";
 import { scopeForEmail, canViewParcel } from "./scope.js";
@@ -40,7 +41,7 @@ export function dueReminders(
       (p.direction === "outgoing" && p.status === "ready")
     )
       continue;
-    const remaining = p.deadline ? new Date(p.deadline) - now : Infinity;
+    const remaining = (effectiveDeadline(p) ?? Infinity) - now;
     // Date-only deadlines never claim a precise expiry time.
     const hour = [...preferences.hours]
       .sort((a, b) => a - b)

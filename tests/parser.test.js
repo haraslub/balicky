@@ -247,3 +247,25 @@ test("Packeta counter pickup email extracts merchant, password, address and name
     null,
   );
 });
+
+test("negated delivery and locker arrival never count as collection", () => {
+  const notice = (text) =>
+    email("Číslo zásilky: 1234567890\n" + text, {
+      from: "info@ppl.cz",
+      subject: "Informace o zásilce",
+    });
+  for (const text of [
+    "Zásilka nebyla vyzvednuta.",
+    "Zásilka nebyla doručena.",
+    "Balík nebyl vyzvednut.",
+    "Neúspěšně vyzvednuto.",
+  ])
+    assert.equal(notice(text).status, "unknown", text);
+  for (const text of [
+    "Zásilka byla doručena do Z-BOXu. Vyzvedněte do 20. 9. 2026.",
+    "Doručili jsme vám zásilku na výdejní místo.",
+    "Parcel has been delivered to the locker.",
+  ])
+    assert.equal(notice(text).status, "ready", text);
+  assert.equal(notice("Zásilka byla doručena příjemci.").status, "collected");
+});

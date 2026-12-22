@@ -11,8 +11,12 @@ export function reviewIssues(parcel, now = Date.now()) {
   }
   if (["ready", "to_send"].includes(parcel.status)) {
     const deadline = effectiveDeadline(parcel);
-    if (deadline !== null && deadline < now)
-      issues.push("Termín uplynul · vyzvednutí není potvrzené");
+    if (deadline !== null && deadline <= now)
+      issues.push(
+        parcel.status === "to_send"
+          ? "Termín uplynul · odeslání není potvrzené"
+          : "Termín uplynul · vyzvednutí není potvrzené",
+      );
   }
   return issues;
 }

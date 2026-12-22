@@ -127,3 +127,43 @@ test("reprocess API enforces admin access, stale previews and selected-field app
   assert.equal(s.list()[0].status, "ready");
   assert.equal(s.list().length, 1);
 });
+
+test("empty retention records are skipped without losing corrections from retained notices", () => {
+  const event = parseParcelEmail(input);
+  const removed = { ...event, parserInput: undefined, sourceText: null };
+  const p = { ...event, pickupCode: null };
+  assert.deepEqual(previewReprocess(p, [removed]).changes, []);
+  assert.equal(
+    previewReprocess(p, [removed, event]).proposed.pickupCode,
+    "123456",
+  );
+});
+
+test("repair leaves a purged Alza record intact and still repairs a second order", async () => {
+  const { repairHistory } = await import("../server/history-repair.js");
+  const store = createStore(":memory:");
+  const earlier = store.ingest(parseParcelEmail(input)).parcel;
+  store.db.prepare("UPDATE messages SET imported_at=?").run("2020-01-01");
+  assert.equal(store.purgeEmailContent(30, new Date("2026-01-01")), 1);
+  const latest = parseParcelEmail({
+    ...input,
+    subject: input.subject.replace("9000000002", "9000000003"),
+    text: "Vyzvedněte do 2. 10. 2026 v 17:00.",
+  });
+  const later = store.ingest({
+    ...latest,
+    deadline: null,
+    deadlineEvidence: null,
+    deadlinePrecision: null,
+  }).parcel;
+  assert.equal(repairHistory(store.db).deadlines, 1);
+  assert.deepEqual(
+    store.list().find((p) => p.id === earlier.id),
+    earlier,
+  );
+  assert.equal(
+    store.list().find((p) => p.id === later.id).deadline,
+    latest.deadline,
+  );
+  store.close();
+});

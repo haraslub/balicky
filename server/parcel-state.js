@@ -82,7 +82,8 @@ export function applyParcelEvent(previous, event, newId) {
       );
   }
   if (!fresh) {
-    // Backfilled history may provide ownership and posting direction without changing newer status.
+    // A later transit update cannot undo a real pickup, even when it arrived first.
+    // Keep the latest timestamp and never replace a newer deadline or a manual edit.
     parcel = {
       ...previous,
       title,
@@ -94,6 +95,32 @@ export function applyParcelEvent(previous, event, newId) {
       openingHours: previous.openingHours || event.openingHours || null,
       orderNumber: previous.orderNumber || event.orderNumber || null,
     };
+    if (
+      isTerminal(event.status) &&
+      (!isTerminal(previous.status) || previous.manualPickup)
+    ) {
+      Object.assign(parcel, {
+        status: event.status,
+        manualPickup: null,
+        manualDoneAt: null,
+        deadline: null,
+        deadlinePrecision: null,
+        deadlineEvidence: null,
+        reviewReasons: [],
+      });
+    } else if (
+      previous.status === event.status &&
+      ["ready", "to_send"].includes(event.status) &&
+      !previous.deadline &&
+      event.deadline
+    ) {
+      parcel.deadline = event.deadline;
+      parcel.deadlinePrecision = event.deadlinePrecision;
+      parcel.deadlineEvidence = event.deadlineEvidence;
+      parcel.reviewReasons = (previous.reviewReasons || []).filter(
+        (r) => !r.startsWith("Termín zatím není známý"),
+      );
+    }
   }
 
   return parcel;

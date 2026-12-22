@@ -218,3 +218,55 @@ test("manual Done silences reminders, preserves evidence and yields to a new pic
   assert.equal(s.list()[0].status,"collected");
   s.close();
 });
+
+test("a delayed transit update cannot hide collection in either import order", () => {
+  const collected = event("Zásilka byla vyzvednuta.");
+  const transit = event("Zásilka je na cestě.", "2026-09-20T10:00:00Z");
+  for (const order of [
+    [transit, collected],
+    [collected, transit],
+  ]) {
+    const store = createStore(":memory:");
+    for (const e of order) store.ingest(e);
+    assert.equal(store.list()[0].status, "collected");
+    assert.equal(store.list()[0].lastEventAt, transit.receivedAt);
+    store.close();
+  }
+});
+test("older ready notices fill missing deadline evidence without replacing newer corrections", () => {
+  const store = createStore(":memory:");
+  const earlier = event(
+    "Zásilka připravena k vyzvednutí. Vyzvedněte do 20. 9. 2026 v 18:00.",
+  );
+  const reminder = event(
+    "Zásilka připravena k vyzvednutí.",
+    "2026-09-19T10:00:00Z",
+  );
+  store.ingest(reminder);
+  const p = store.ingest(earlier).parcel;
+  assert.equal(p.deadline, earlier.deadline);
+  assert.equal(p.deadlineEvidence, earlier.deadlineEvidence);
+  assert.deepEqual(p.reviewReasons, []);
+  const correction = "2026-09-21T17:00:00Z";
+  store.updateExtraction(p.id, { deadline: correction });
+  store.ingest({ ...earlier, fingerprint: "other" });
+  assert.equal(store.list()[0].deadline, correction);
+  store.close();
+});
+test("distinct Packeta link-only IDs stay distinct and exact replays stay deduplicated", () => {
+  const store = createStore(":memory:");
+  const parse = (id) =>
+    parseParcelEmail({
+      from: "info@packeta.com",
+      subject: "Zásilka je na cestě",
+      text: "Sledovat https://tracking.packeta.com/?id=" + id,
+    });
+  for (const id of ["Z1234567890", "Z1234567891"]) {
+    const input = parse(id);
+    assert.equal(input.tracking, id);
+    store.ingest(input);
+    assert.equal(store.ingest(parse(id)).duplicate, true);
+  }
+  assert.equal(store.list().length, 2);
+  store.close();
+});

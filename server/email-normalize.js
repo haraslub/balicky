@@ -13,5 +13,5 @@ export function normalizeEmail(envelope) {
   const body = `${envelope.subject}\n${text}`.slice(0, 150000),
     normalized = fold(body),
     all = fold(`${envelope.from}\n${body}`);
-  return { ...envelope, text, body, normalized, all };
+  return { ...envelope, rawText: envelope.text, text, body, normalized, all };
 }

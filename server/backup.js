@@ -121,7 +121,7 @@ export function createBackupWorker(store, getConfig, dataDir) {
       // Verify an independent decrypted database and config before publishing or retention.
       restoreBackup(tmp, keyPath, join(scratch, "restored"));
       renameSync(tmp, path);
-      const purged = protection.retentionDays
+      const purged = protection.enabled && protection.retentionDays
         ? store.purgeEmailContent(protection.retentionDays)
         : 0;
       const result = {
