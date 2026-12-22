@@ -179,7 +179,7 @@ test("WebSocket transport sends header authentication and inbox subscription, th
   socket.close();
 });
 
-test("oversized AgentMail text records one issue and never blocks the following notice", async () => {
+test("oversized and malformed AgentMail messages never block the next notice", async () => {
   const store = createStore(":memory:");
   let gets = 0;
   const big = {
@@ -187,6 +187,12 @@ test("oversized AgentMail text records one issue and never blocks the following 
     messageId: "too-big",
     text: "á".repeat(1024 * 1024 + 1),
   };
+  const messages = [
+    big,
+    { ...message, messageId: "no-time", timestamp: "invalid" },
+    { ...message, messageId: "bad-text", text: {} },
+    message,
+  ];
   const worker = createAgentMailWorker(
     store,
     () => config,
@@ -194,10 +200,10 @@ test("oversized AgentMail text records one issue and never blocks the following 
     () => ({
       inboxes: {
         messages: {
-          list: async () => ({ messages: [big, message] }),
+          list: async () => ({ messages }),
           get: async (_, id) => {
             gets++;
-            return id === big.messageId ? big : message;
+            return messages.find((m) => m.messageId === id);
           },
         },
       },
@@ -205,11 +211,17 @@ test("oversized AgentMail text records one issue and never blocks the following 
   );
   try {
     await worker.sync();
-    assert.equal(store.meta.get("lastSync").ignored, 1);
+    assert.equal(store.meta.get("lastSync").ignored, 3);
     await worker.sync();
-    assert.equal(gets, 2);
-    assert.equal(store.importIssues().length, 1);
-    assert.match(store.importIssues()[0].reason, /2 MB/);
+    assert.equal(gets, 4);
+    assert.equal(store.importIssues().length, 3);
+    const reasons = store
+      .importIssues()
+      .map((issue) => issue.reason)
+      .join(" ");
+    assert.match(reasons, /2 MB/);
+    assert.match(reasons, /čas přijetí/);
+    assert.match(reasons, /neplatný formát/);
     assert.equal(store.list().length, 1);
     assert.equal(worker.state().error, null);
   } finally {

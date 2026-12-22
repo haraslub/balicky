@@ -273,3 +273,53 @@ test("negated delivery and locker arrival never count as collection", () => {
     assert.equal(notice(text).status, "ready", text);
   assert.equal(notice("Zásilka byla doručena příjemci.").status, "collected");
 });
+
+test("an exact deadline refines only a matching Prague date", () => {
+  const summary = "K vyzvednutí do 15. 10.";
+  const detail = "Uloženo do 15. 10. 2026 18:00.";
+  for (const text of [summary + "\n" + detail, detail + "\n" + summary]) {
+    const deadline = extractDeadline(text, receivedAt);
+    assert.equal(deadline.precision, "time");
+    assert.equal(deadline.at, "2026-10-15T16:00:00.000Z");
+    assert.match(deadline.evidence, /18:00/);
+  }
+  for (const other of [
+    "Vyzvedněte do 16. 10.",
+    "Vyzvedněte do 15. 10. 2026 v 09:00.",
+  ])
+    assert.equal(extractDeadline(other + "\n" + detail, receivedAt), null);
+});
+
+test("labeled tracking takes precedence over incidental digits and Czech prepositions", () => {
+  for (const phone of ["z 123 456 789", "Z 123 456 789"]) {
+    assert.equal(
+      email("Volání " + phone + "\nČíslo zásilky: 9876543210", {
+        from: "info@ppl.cz",
+      }).tracking,
+      "9876543210",
+    );
+  }
+  assert.equal(email("Volání z 123 456 789").tracking, null);
+});
+
+test("ordinary English we do is distinct from the WE|DO carrier brand", () => {
+  const notice = (text) =>
+    email("Tracking number: AB123456789\n" + text, {
+      from: "shop@example.test",
+      subject: "Your shipment has been shipped",
+    });
+  assert.equal(notice("We do our best.").carrier, "Neznámý dopravce");
+  assert.equal(notice("WE|DO").carrier, "Allegro One");
+  assert.equal(notice("WEDO").carrier, "Allegro One");
+});
+
+test("Allegro tracking labels may wrap the brand and shipment ID onto separate lines", () => {
+  for (const separator of [" ", "\n"]) {
+    const notice = email("Číslo zásilky\nAllegro" + separator + "DEMO1234CZ", {
+      from: "info@allegro.cz",
+      subject: "Zásilka čeká na vyzvednutí",
+    });
+    assert.equal(notice.tracking, "DEMO1234CZ");
+  }
+  assert.equal(email("Číslo zásilky\nAllegro\nSledovat").tracking, null);
+});

@@ -67,12 +67,26 @@ const makeClient = (apiKey) => {
     websockets: { connect: async () => agentMailSocket(apiKey) },
   };
 };
-export function parseAgentMessage(message, onOversize = () => {}) {
+export function parseAgentMessage(message, onInvalid = () => {}) {
+  const received = new Date(message.timestamp);
+  if (message.timestamp == null || !Number.isFinite(received.getTime())) {
+    onInvalid("Zpráva nemá platný čas přijetí. Zpracujte ji ručně.");
+    return null;
+  }
+  if (
+    [message.from, message.subject, message.text, message.html].some(
+      (v) => v != null && typeof v !== "string",
+    ) ||
+    (message.to != null && !Array.isArray(message.to))
+  ) {
+    onInvalid("Zpráva má neplatný formát. Zpracujte ji ručně.");
+    return null;
+  }
   const text =
     message.text ||
     convert((message.html || "").slice(0, 250000), { wordwrap: false });
   if (Buffer.byteLength(text) > 2 * 1024 * 1024) {
-    onOversize();
+    onInvalid("Zpráva přesahuje 2 MB. Zpracujte ji ručně.");
     return null;
   }
   return parseParcelEmail({
@@ -88,7 +102,7 @@ export function parseAgentMessage(message, onOversize = () => {}) {
         ...(text.match(/^(?:To|Komu|Příjemce):.*$/gim) || []),
       ].join(" "),
     ),
-    receivedAt: new Date(message.timestamp).toISOString(),
+    receivedAt: received.toISOString(),
   });
 }
 
@@ -151,8 +165,8 @@ export function createAgentMailWorker(
           );
           if (current !== generation) return;
           let issueReason;
-          const parsed = parseAgentMessage(message, () => {
-            issueReason = "Zpráva přesahuje 2 MB. Zpracujte ji ručně.";
+          const parsed = parseAgentMessage(message, (reason) => {
+            issueReason = reason;
           });
           if (parsed) {
             const result=store.ingest(withFamily(parsed, getConfig()));
@@ -160,9 +174,17 @@ export function createAgentMailWorker(
             if(result.unmatched) store.recordImportIssue?.(importIssue({...message,receivedAt:message.timestamp},'Potvrzení nelze jednoznačně přiřadit k zásilce.'));
           } else {
             ignored++;
-            store.recordImportIssue?.(importIssue(
-              {...message, receivedAt:message.timestamp}, issueReason,
-            ));
+            store.recordImportIssue?.(
+              importIssue(
+                {
+                  ...message,
+                  receivedAt: Number.isFinite(new Date(message.timestamp).getTime())
+                    ? message.timestamp
+                    : null,
+                },
+                issueReason,
+              ),
+            );
           }
           store.meta.set(seen, true);
         }

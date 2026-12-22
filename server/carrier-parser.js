@@ -7,7 +7,7 @@ const carriers = [
   ["GLS", /\bgls\b/],
   ["DPD", /\bdpd\b/],
   ["Balíkovna", /balikovna|ceskaposta/],
-  ["Allegro One", /allegro|\bwe.?do\b|one box/],
+  ["Allegro One", /allegro|\bwe[.|-]?do\b|one box/],
 ];
 
 export function parseCarrierEmail({
@@ -119,17 +119,17 @@ export function parseCarrierEmail({
     fold(subject).match(
       /^re:\s*(?:balik cislo|prijmuti zasilky c\.?)\s*-?\s*(\d{10,11})\s+\[glscz#\d+\]$/,
     );
+  const labeled = body.match(
+    /(?:číslo\s+(?:zásilky|balíku)|sledovací\s+číslo|tracking\s*(?:number|id)|shipment\s*(?:number|id)|zásilka\s+č\.?|balíku?\s+č\.?|nákladov(?:ý\s+list|ým\s+listem)\s+č\.?|waybill\s+(?:number|no\.?))[\s:#]*(?:allegro\s+)?(?=[A-Z0-9-]{0,34}\d)([A-Z0-9][A-Z0-9-]{5,34})\b/i,
+  )?.[1];
+  // A Czech preposition ("z 123 456 789") is not a Packeta prefix.
+  // Ignore bare words left behind after stripping a tracking link.
   let number =
     glsReply?.[1] ||
-    body
-      .match(/\bZ[ \t]*\d(?:[ \t]*\d){8,13}\b/i)?.[0]
-      ?.replace(/\s/g, "")
-      .toUpperCase() ||
-    body.match(/\bZ\d{8,14}\b/i)?.[0]?.toUpperCase() ||
+    labeled ||
+    body.match(/\bZ[ \t]*\d(?:[ \t]*\d){7,13}\b/)?.[0]?.replace(/\s/g, "") ||
+    body.match(/\bz\d{8,14}\b/)?.[0]?.toUpperCase() ||
     (carrier === "Zásilkovna" && packetaId) ||
-    body.match(
-      /(?:číslo\s+(?:zásilky|balíku)|sledovací\s+číslo|tracking\s*(?:number|id)|shipment\s*(?:number|id)|zásilka\s+č\.?|balíku?\s+č\.?|nákladov(?:ý\s+list|ým\s+listem)\s+č\.?|waybill\s+(?:number|no\.?))[\s:#]*([A-Z0-9][A-Z0-9-]{5,34})/i,
-    )?.[1] ||
     body.match(/\b(?:NB|RR|DR)\d{8,14}[A-Z]{1,2}\b/)?.[0] ||
     rawText.match(/[?&]parcelNumber=(\d{10,20})/i)?.[1] ||
     body.match(/(?:balík|zásilka)\s+(\d{9,20})\b/i)?.[1] ||
@@ -143,6 +143,8 @@ export function parseCarrierEmail({
       ))
   )
     return null;
+  if (carrier === "Zásilkovna" && /^z\d{8,14}$/.test(number || ""))
+    number = number.toUpperCase();
   if (carrier === "Zásilkovna" && /^\d{10}$/.test(number || ""))
     number = `Z${number}`;
   const orderNumber =
