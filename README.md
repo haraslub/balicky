@@ -5,12 +5,13 @@ A self-hosted parcel inbox for households that receive Czech delivery emails. Fo
 [Try it locally](#try-it-locally) · [Deploy with Docker and HTTPS](docs/deploy.md) · [Connect a mailbox](docs/deploy.md#5-connect-a-mailbox) · [Back up and restore](docs/operations.md)
 
 <img src="docs/pickup-pass/browser.png" width="270" alt="Demo pickup pass showing a locker, address, deadline, copyable code and next parcel">
+<img src="docs/pickup-pass/places.png" width="270" alt="Místa groups six fictional parcels by address and lists those without an address last">
 
 ## How it works
 
 1. **Receive a notice.** The app reads a dedicated IMAP inbox every two minutes, or listens for AgentMail events. It leaves the original messages and their read flags alone.
-2. **Plan a pickup.** Ready parcels are grouped by address. On phones, swipe through pickup passes or tap **Balíčky** to return to the list. Tap the address to open Google Maps or the three dots to see the source email.
-3. **Confirm collection.** **Potvrdit vyzvednutí** marks the displayed parcel as collected. The list also offers a group action at shared stops. A later carrier confirmation takes precedence over a manual change.
+2. **Plan a pickup.** On phones, the first ready parcel opens as a pass. Swipe between passes or tap **Místa** to see all active parcels by address. Stops with the earliest pickup deadlines come first. Parcels without an address appear under **Zatím bez místa**. Tap an address for Google Maps or a parcel for its pass or details.
+3. **Confirm collection.** **Potvrdit vyzvednutí** marks the displayed parcel as collected. For multiple pickups at one address, open **Filtry** and choose **Vyzvednout** to confirm them together. Group confirmation is unavailable in the demo. A later carrier confirmation takes precedence over a manual change.
 
 | Czech label | What you can do |
 | --- | --- |

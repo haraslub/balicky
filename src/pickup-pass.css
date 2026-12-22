@@ -11,7 +11,7 @@
   overflow-wrap: anywhere;
 }
 
-.app-shell:has(.pickup-pass) {
+.app-shell:has(.pickup-pass, .places-list) {
   --pine: #0e302a;
   --paper: #eff5cb;
   --cream: #fcfae9;

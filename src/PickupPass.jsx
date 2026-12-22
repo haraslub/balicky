@@ -8,6 +8,7 @@ import {
   Circle,
   Clock,
   Copy,
+  MapPin,
   MoreHorizontal,
   Package,
 } from "lucide-react";
@@ -37,12 +38,6 @@ export default function PickupPass({
 
   useEffect(() => {
     panel.current.focus({ preventScroll: true });
-    const theme = document.querySelector('meta[name="theme-color"]');
-    const original = theme.content;
-    theme.content = "#0e302a";
-    return () => {
-      theme.content = original;
-    };
   }, []);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -91,7 +86,7 @@ export default function PickupPass({
     >
       <header className="pass-header">
         <button onClick={() => select(null)} disabled={saving}>
-          <ChevronLeft size={27} /> Balíčky
+          <MapPin size={22} /> Místa
         </button>
         <span aria-live="polite" aria-atomic="true">
           {index + 1} ze {passes.length}

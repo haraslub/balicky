@@ -1,3 +1,5 @@
+import PlacesList from "./PlacesList.jsx";
+import { groupByPlace, readyForPickup } from "./places.js";
 import PickupPass from "./PickupPass.jsx";
 import { api } from "./api.js";
 import { reviewIssues } from "./parcel-review.js";
@@ -99,11 +101,53 @@ export default function FamilyDashboard({
   const closed = parcels.filter(
     (p) => p.archived || ["collected", "returned"].includes(p.status),
   );
+  const places = groupByPlace(active, now);
+  const passes = places.flatMap((place) => place.pickups);
+  const [passId, setPassId] = useState(() =>
+    filter === "places" ? (passes[0]?.id ?? null) : null,
+  );
+  const passIndex = passes.findIndex((parcel) => parcel.id === passId);
+  const showPlaces = filter === "places";
+  useEffect(() => {
+    if (!showPlaces) return;
+    const theme = document.querySelector('meta[name="theme-color"]');
+    const original = theme.content;
+    theme.content = "#0e302a";
+    return () => {
+      theme.content = original;
+    };
+  }, [showPlaces]);
+
+  if (showPlaces && passIndex >= 0)
+    return (
+      <PickupPass
+        passes={passes}
+        index={passIndex}
+        select={setPassId}
+        onDetails={openParcel}
+        onCollect={onPatch}
+        now={now}
+        demo={demo}
+      />
+    );
+
+  if (showPlaces)
+    return (
+      <PlacesList
+        places={places}
+        now={now}
+        demo={demo}
+        onFilters={() => setFilter(passes.length ? "ready" : "all")}
+        onPass={setPassId}
+        onDetails={openParcel}
+      />
+    );
+
   const matches = (p, key) =>
     key === "review"
       ? reviewIssues(p, now).length > 0
       : key === "ready"
-        ? p.status === "ready" && p.direction === "incoming" && !expired(p)
+        ? readyForPickup(p, now)
         : key === "outgoing"
           ? p.status === "to_send" && p.direction === "outgoing"
           : key === "collected"
@@ -141,38 +185,13 @@ export default function FamilyDashboard({
     );
   const groups = new Map();
   for (const p of visible) {
-    const pickup =
-      p.status === "ready" && p.direction === "incoming" && !expired(p);
+    const pickup = readyForPickup(p, now);
     const place = pickup ? pickupPlace(p.location) : null;
     const key = place ? place.key : "single:" + p.id;
     if (!groups.has(key))
       groups.set(key, { location: place?.label || null, parcels: [] });
     groups.get(key).parcels.push(p);
   }
-  // The list and the pass use the same visible, ordered address groups.
-  const passes =
-    filter === "ready"
-      ? [...groups.values()].flatMap((group) => group.parcels)
-      : [];
-  const [passId, setPassId] = useState(() =>
-    window.matchMedia("(max-width: 600px)").matches
-      ? (passes[0]?.id ?? null)
-      : null,
-  );
-  const passIndex = passes.findIndex((parcel) => parcel.id === passId);
-  if (passIndex >= 0)
-    return (
-      <PickupPass
-        passes={passes}
-        index={passIndex}
-        select={setPassId}
-        onDetails={openParcel}
-        onCollect={onPatch}
-        now={now}
-        demo={demo}
-      />
-    );
-
   return (
     <div className="family-dashboard">
       <header className="family-heading">
@@ -202,6 +221,9 @@ export default function FamilyDashboard({
         </div>
       </header>
       <div className="family-filters primary-filters" aria-label="Stav zásilky">
+        <button onClick={() => setFilter("places")}>
+          <MapPin size={17} /> Místa
+        </button>
         {primaryFilters.map(filterButton)}
         <button
           className={secondaryFilters.includes(filter) ? "selected" : ""}
@@ -403,7 +425,10 @@ export default function FamilyDashboard({
                           aria-label={
                             "Zobrazit kartu – " + (p.source || p.carrier)
                           }
-                          onClick={() => setPassId(p.id)}
+                          onClick={() => {
+                            setFilter("places");
+                            setPassId(p.id);
+                          }}
                         >
                           <Maximize2 size={18} />
                         </button>

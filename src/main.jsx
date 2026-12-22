@@ -45,6 +45,9 @@ import "@fontsource/manrope/700.css";
 import "@fontsource/manrope/800.css";
 import "./styles.css";
 
+const initialFilter = () =>
+  window.matchMedia("(max-width: 600px)").matches ? "places" : "ready";
+
 const names = {
   ready: "K vyzvednutí",
   to_send: "K odeslání",
@@ -116,7 +119,7 @@ function App() {
   const [parcels, setParcels] = useState([]),
     [settings, setSettings] = useState(null),
     [page, setPage] = useState("parcels"),
-    [filter, setFilter] = useState("ready");
+    [filter, setFilter] = useState(initialFilter);
   const [selected, setSelected] = useState(null),
     [messages, setMessages] = useState([]),
     [error, setError] = useState(""),
@@ -314,7 +317,7 @@ function App() {
           onClick={(e) => {
             e.preventDefault();
             setPage("parcels");
-            setFilter("ready");
+            setFilter(initialFilter());
           }}
         >
           <span className="brand-icon">
@@ -337,7 +340,7 @@ function App() {
             }
             onClick={() => {
               setPage("parcels");
-              setFilter("ready");
+              setFilter(initialFilter());
             }}
           >
             <Inbox size={19} />
