@@ -1,6 +1,7 @@
 # Only send inputs required by the two Dockerfile stages.
 **
 !package.json
+!LICENSE
 !package-lock.json
 !index.html
 !vite.config.js

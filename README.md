@@ -46,3 +46,7 @@ The parser handles common Czech notices from Zásilkovna/Packeta, Balíkovna, PP
 ## Development
 
 Run `npm run dev` for local development and `npm test` for the test suite. See the [development guide](docs/workstation.md) for the source layout, test data rules and release checks.
+
+## License
+
+Balíčky is available under the [MIT License](LICENSE). Third-party libraries, icons and fonts retain their own licenses. The frontend build includes [their notices](docs/workstation.md#release-checks).
