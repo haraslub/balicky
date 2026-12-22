@@ -38,3 +38,18 @@ The default development address is `http://localhost:4173`. The app serves its o
 ## Before pushing
 
 Check `git status -sb`, `git diff --cached --stat` and `git diff --cached --check`. Review staged text, image contents and Git author metadata. Use a privacy-preserving commit email if appropriate. Keep runtime files, credentials, exported messages and personal deployment notes outside the repository. Review the full history with a redacting secret scanner before sharing a repository. Automated scans can miss personal data.
+
+## Release checks
+
+Use a fresh, full clone so the checks cover the remote branches and tags. Run the local workflow above, then check the dependencies and Git history with [npm audit](https://docs.npmjs.com/cli/v11/commands/npm-audit/) and [Gitleaks](https://github.com/gitleaks/gitleaks).
+
+```sh
+npm audit
+npm audit --omit=dev
+git fsck --full
+gitleaks git --log-opts="--all" --redact=100 .
+```
+
+Compare the local refs with `git ls-remote --refs origin`. Review author and committer identities, commit messages, deleted files and image metadata privately. Check screenshots against the demo. Avoid pasting personal information or scanner output into public issues.
+
+The production build includes notices for the bundled JavaScript packages in `dist/third-party-licenses.md` and the DM Sans font in `dist/dm-sans-license.txt`. Keep both files with the frontend when distributing it.
