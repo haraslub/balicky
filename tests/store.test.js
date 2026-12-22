@@ -259,7 +259,7 @@ test("distinct Packeta link-only IDs stay distinct and exact replays stay dedupl
     parseParcelEmail({
       from: "info@packeta.com",
       subject: "Zásilka je na cestě",
-      text: "Sledovat https://tracking.packeta.com/?id=" + id,
+      text: "Číslo zásilky: https://tracking.packeta.com/?id=" + id + "\nSledovat",
     });
   for (const id of ["Z1234567890", "Z1234567891"]) {
     const input = parse(id);
@@ -268,5 +268,35 @@ test("distinct Packeta link-only IDs stay distinct and exact replays stay dedupl
     assert.equal(store.ingest(parse(id)).duplicate, true);
   }
   assert.equal(store.list().length, 2);
+  store.close();
+});
+
+test("the newest dated notice wins across import orders unless corrected manually", () => {
+  const first = event("Vyzvedněte do 21. 9. 2026.");
+  const extension = event("Vyzvedněte do 23. 9. 2026.", "2026-09-19T10:00:00Z");
+  const reminder = event("Zásilka připravena k vyzvednutí.", "2026-09-20T10:00:00Z");
+  assert.ok(extension.deadline);
+  for (const order of [
+    [first, extension, reminder],
+    [first, reminder, extension],
+    [extension, reminder, first],
+    [reminder, extension, first],
+    [reminder, first, extension],
+  ]) {
+    const store = createStore(":memory:");
+    for (const message of order) store.ingest(message);
+    const [parcel] = store.list();
+    assert.equal(parcel.deadline, extension.deadline);
+    assert.equal(parcel.deadlineEvidence, extension.deadlineEvidence);
+    assert.equal(parcel.lastEventAt, reminder.receivedAt);
+    store.close();
+  }
+  const store = createStore(":memory:");
+  store.ingest(reminder);
+  const { parcel } = store.ingest(first);
+  const correction = "2026-09-24T10:00:00Z";
+  store.updateExtraction(parcel.id, { deadline: correction });
+  store.ingest(extension);
+  assert.equal(store.list()[0].deadline, correction);
   store.close();
 });

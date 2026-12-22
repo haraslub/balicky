@@ -52,6 +52,14 @@ export function applyParcelEvent(previous, event, newId) {
       deadline: actionable
         ? event.deadline || (samePhase ? previous?.deadline : null) || null
         : null,
+      // A newer undated reminder can arrive before an earlier extension.
+      deadlineSourceAt: actionable
+        ? event.deadline
+          ? event.receivedAt
+          : samePhase && previous.deadline
+            ? previous.deadlineSourceAt || previous.lastEventAt
+            : null
+        : null,
       deadlinePrecision: actionable
         ? event.deadlinePrecision ||
           (samePhase ? previous?.deadlinePrecision : null) ||
@@ -104,6 +112,7 @@ export function applyParcelEvent(previous, event, newId) {
         manualPickup: null,
         manualDoneAt: null,
         deadline: null,
+        deadlineSourceAt: null,
         deadlinePrecision: null,
         deadlineEvidence: null,
         reviewReasons: [],
@@ -111,10 +120,13 @@ export function applyParcelEvent(previous, event, newId) {
     } else if (
       previous.status === event.status &&
       ["ready", "to_send"].includes(event.status) &&
-      !previous.deadline &&
-      event.deadline
+      event.deadline &&
+      (!previous.deadline ||
+        Date.parse(event.receivedAt) >
+          Date.parse(previous.deadlineSourceAt || previous.lastEventAt))
     ) {
       parcel.deadline = event.deadline;
+      parcel.deadlineSourceAt = event.receivedAt;
       parcel.deadlinePrecision = event.deadlinePrecision;
       parcel.deadlineEvidence = event.deadlineEvidence;
       parcel.reviewReasons = (previous.reviewReasons || []).filter(

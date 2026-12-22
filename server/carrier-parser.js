@@ -125,11 +125,11 @@ export function parseCarrierEmail({
       .match(/\bZ[ \t]*\d(?:[ \t]*\d){8,13}\b/i)?.[0]
       ?.replace(/\s/g, "")
       .toUpperCase() ||
+    body.match(/\bZ\d{8,14}\b/i)?.[0]?.toUpperCase() ||
+    (carrier === "Zásilkovna" && packetaId) ||
     body.match(
       /(?:číslo\s+(?:zásilky|balíku)|sledovací\s+číslo|tracking\s*(?:number|id)|shipment\s*(?:number|id)|zásilka\s+č\.?|balíku?\s+č\.?|nákladov(?:ý\s+list|ým\s+listem)\s+č\.?|waybill\s+(?:number|no\.?))[\s:#]*([A-Z0-9][A-Z0-9-]{5,34})/i,
     )?.[1] ||
-    body.match(/\bZ\d{8,14}\b/)?.[0] ||
-    (carrier === "Zásilkovna" && packetaId) ||
     body.match(/\b(?:NB|RR|DR)\d{8,14}[A-Z]{1,2}\b/)?.[0] ||
     rawText.match(/[?&]parcelNumber=(\d{10,20})/i)?.[1] ||
     body.match(/(?:balík|zásilka)\s+(\d{9,20})\b/i)?.[1] ||
@@ -161,9 +161,16 @@ export function parseCarrierEmail({
     );
   // Delivery to a pickup point still requires the recipient to collect it.
   const atPickupPoint =
-    /\b(?:byla dorucena|byl dorucen|(?:dorucili jsme|jsme vam dorucili)[^.!?\n]{0,60})\s+(?:do|na)\s+(?:(?:vaseho|vydejniho|vydejni|zvoleneho|zvolene)\s+)*(?:z-?box|alzabox|parcelbox|box|misto|pobock|balikovn|parcelshop)|\bhas been delivered to (?:a |the |your )?(?:locker|pickup point|parcel shop)/.test(
+    /\b(?:byla dorucena|byl dorucen|(?:dorucili jsme|jsme vam dorucili)[^.!?\n]{0,60})\s+(?:do|na)\s+(?:(?:vaseho|vydejniho|vydejni|zvoleneho|zvolene)\s+)*(?:z-?box|alzabox|parcelbox|box|mist[oa]\b|pobock|balikovn|parcelshop)|\bhas been delivered to (?:a |the |your )?(?:locker|pickup point|parcel shop)/.test(
       normalized,
     );
+  // A standalone handoff phrase may also occur inside a failed-delivery notice.
+  const affirmative = normalized
+    .split(/[.!?\n]+/)
+    .filter(
+      (clause) => !/\b(?:nebyl[ao]?|neni|nepodarilo|not|never)\b/.test(clause),
+    )
+    .join("\n");
   let status = "unknown";
   if (
     /\b(?:vraci se|se vraci|byla vracena odesilateli|bylo vraceno odesilateli|has been returned to sender|returning to sender)\b/.test(
@@ -173,14 +180,14 @@ export function parseCarrierEmail({
     status = "returned";
   else if (
     /\b(?:nyni je balik ve vasich rukou|byla vyzvednuta|byl vyzvednut|uspesne vyzvedn\w*|byla vydana|predana prijemci|collected by|has been collected|delivered to recipient)\b/.test(
-      normalized,
+      affirmative,
     )
   )
     status = "collected";
   else if (atPickupPoint) status = "ready";
   else if (
     /\b(?:dorucili jsme (?:vam|vas\w*)|jsme vam dorucili|byla dorucena|has been delivered)\b/.test(
-      normalized,
+      affirmative,
     )
   )
     status = "collected";

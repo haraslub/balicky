@@ -259,11 +259,15 @@ test("negated delivery and locker arrival never count as collection", () => {
     "Zásilka nebyla doručena.",
     "Balík nebyl vyzvednut.",
     "Neúspěšně vyzvednuto.",
+    "Zásilka nebyla předána příjemci.",
+    "Zásilka nebyla úspěšně vyzvednuta.",
+    "Parcel was not collected by the recipient.",
   ])
     assert.equal(notice(text).status, "unknown", text);
   for (const text of [
     "Zásilka byla doručena do Z-BOXu. Vyzvedněte do 20. 9. 2026.",
     "Doručili jsme vám zásilku na výdejní místo.",
+    "Zásilka byla doručena do výdejního místa. Vyzvedněte do 20. 9. 2026.",
     "Parcel has been delivered to the locker.",
   ])
     assert.equal(notice(text).status, "ready", text);

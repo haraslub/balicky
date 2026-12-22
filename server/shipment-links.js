@@ -55,6 +55,7 @@ export function confirmDelivery(db, parcel, event) {
     manualPickup: null,
     manualDoneAt: null,
     deadline: null,
+    deadlineSourceAt: null,
     deadlinePrecision: null,
     deadlineEvidence: null,
     lastEventAt: event.receivedAt,
